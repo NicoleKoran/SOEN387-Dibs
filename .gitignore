@@ -1,0 +1,24 @@
+# dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+
+# environment and secrets
+.env
+.env.*
+!.env.example
+
+# databases and logs
+*.sqlite
+*.db
+*.log
+logs/
+
+# editors and OS
+.DS_Store
+.vscode/
+.idea/
+
+# office temp files
+~$*
