@@ -26,6 +26,7 @@ Node.js + Express · PostgreSQL · Docker Compose · OpenAPI 3.1 (Swagger UI, ex
 ## Documents
 
 - [Proposal](docs/Dibs_Proposal.docx)
+- [Pitch deck](docs/Dibs_Pitch.pptx)
 - [Design summary](docs/design-summary.md)
 - [AI collaboration log](docs/AI_LOG.md)
 
