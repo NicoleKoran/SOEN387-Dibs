@@ -12,7 +12,7 @@ Most buildings own stuff residents can borrow. Almost none of them track it prop
 With Dibs, a resident opens the app, sees what's free, and taps "Dibs" on a basketball. They get an email, pick it up at the front desk, and return it by the due time. The service enforces the rules: never more loans than there are items, only the right people for the right items, and a limit on how much you can have out at once. It's a back end, so a building's existing portal, or even an AI assistant, can call it.
 
 ## Slide 4, market (A, 25 s)
-Who pays? Condo boards and property managers, a flat fee per building per month. Canada has about 1.6 million apartments in taller buildings, so tens of thousands of buildings. Products like this already sell to big buildings and to tool libraries, so people clearly want it. Nobody serves small buildings with something they can just plug in. That's us.
+Who pays? Condo boards and property managers, a flat fee per building per month. The big players sell huge all-in-one building suites, and the small buildings and property managers don't want to pay for everything to get one thing. We do that one thing: reserving shared equipment, with different rules for residents and staff. Nobody else offers just that, as something a building can plug into what it already has.
 
 ## Slide 5, the contract (A, 15 s)
 Technically, Dibs is a small, clearly documented service: list items, claim one, confirm pickup, return it. Any program can use it without reading our code. [If a claim gets sent twice by accident, we only ever create one loan.]
