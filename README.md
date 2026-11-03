@@ -30,6 +30,34 @@ Node.js + Express · PostgreSQL · Docker Compose · OpenAPI 3.1 (Swagger UI, ex
 - [Design summary](docs/design-summary.md)
 - [AI collaboration log](docs/AI_LOG.md)
 
+## Project layout
+
+| Folder          | Layer       | What lives there                                                              |
+| --------------- | ----------- | ----------------------------------------------------------------------------- |
+| `src/routes/`   | Interface   | Express routers. They translate HTTP to service calls and back, nothing else. |
+| `src/services/` | Domain      | Business rules: eligibility, loan limits, the loan state machine.             |
+| `src/data/`     | Data source | All SQL. Nothing outside this folder talks to PostgreSQL.                     |
+| `src/workers/`  | Background  | Email outbox worker and hold expiry (later phases).                           |
+| `migrations/`   | Data        | Ordered schema migrations.                                                    |
+| `openapi/`      | Contract    | The published OpenAPI 3.1 description.                                        |
+
 ## Setup / run
 
-To be written once the service exists. The target is a single `docker compose up`.
+Requirements: Node 22 (see `.nvmrc`) and Docker.
+
+```bash
+cp .env.example .env          # then change POSTGRES_PASSWORD
+docker compose up --build     # starts PostgreSQL and the service
+curl localhost:3000/healthz   # {"status":"ok"}
+```
+
+To run the service on your machine against the Compose database:
+
+```bash
+npm install
+docker compose up -d db
+export $(grep -v '^#' .env | xargs)
+npm run dev
+```
+
+Checks: `npm test`, `npm run lint`, `npm run format:check`.
