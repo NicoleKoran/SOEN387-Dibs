@@ -34,7 +34,7 @@ MVP is loans only. Room and time-slot booking is out of scope.
 
 ## Contended resource and concurrency (rubric 4, 20%)
 
-Loan lifecycle: `pending_confirmation` → `held` (30-minute pickup window) → `checked_out` → `returned`. Exits: `failed`, `expired`, `cancelled`; `failed` and `expired` return the unit to the pool. Overdue is a flag on `checked_out` and blocks new loans.
+Loan lifecycle: `held` (30-minute pickup window, starts at claim) → `checked_out` → `returned`. Exits: `expired`, `cancelled`; both return the unit to the pool. Overdue is a flag on `checked_out` and blocks new loans.
 
 1. Last unit. Two people claim the last basketball at once; a read-check-write oversells. Protection: one atomic conditional update that decrements `available` only while it is above zero. Justification: a single hot row under a burst would cause a retry storm with optimistic versioning. Demo script: 50 simultaneous claims on 5 units, exactly 5 succeed, 45 receive `409`.
 2. Expiry worker against a late pickup. Both update the loan only if its status is still `held`, so exactly one wins. An optimistic guard suits a conflict this rare.
@@ -43,10 +43,10 @@ Loan lifecycle: `pending_confirmation` → `held` (30-minute pickup window) → 
 
 An email API (Resend preferred; Twilio SMS with test credentials as the alternative) delivers the pickup code.
 
-- Off the critical path: `POST /loans` writes the loan and an outbox row in one transaction and returns `pending_confirmation`. A worker sends the email, then the loan becomes `held`.
+- Off the critical path: `POST /loans` writes the loan and an outbox row in one transaction and returns `held` right away. A worker sends the email afterwards; the loan does not wait on it.
 - Safe to retry: the loan ID is the idempotency key, so a retry never delivers a second email.
 - Retry timeouts and `5xx` with backoff; do not retry `4xx`.
-- Ultimate failure: the loan becomes `failed` and the unit is released (compensation).
+- Ultimate failure (human step): the loan stays `held` and gets a `desk_notice` flag. The front-desk view lists flagged loans with their pickup code so staff can tell the resident in person. If nobody picks the item up within the 30-minute window, the normal expiry releases the unit, so a failed email can never lock an item away. A manager can re-queue the email once the provider is back.
 - Failure demo: point the provider URL at a dead address through an environment variable.
 
 ## Authentication and authorization (rubric 6, 15%)
