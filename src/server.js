@@ -3,6 +3,8 @@ const { loadConfig } = require('./config');
 const { createPool } = require('./data/db');
 const { createUserRepo } = require('./data/users');
 const { createAuthService } = require('./services/auth');
+const { createItemRepo } = require('./data/items');
+const { createItemService } = require('./services/items');
 const { createApp } = require('./app');
 
 async function main() {
@@ -14,7 +16,8 @@ async function main() {
     jwtSecret: config.jwtSecret,
     tokenTtlSeconds: config.tokenTtlSeconds,
   });
-  const app = createApp({ auth });
+  const items = createItemService({ items: createItemRepo(pool) });
+  const app = createApp({ auth, items });
 
   const server = app.listen(config.port, () => {
     console.log(`Dibs listening on port ${config.port} (${config.env})`);
