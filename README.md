@@ -57,10 +57,17 @@ To run the service on your machine against the Compose database:
 npm install
 docker compose up -d db
 export $(grep -v '^#' .env | xargs)
+npm run migrate                # creates the tables
+npm run seed                   # demo building, people and items (password = SEED_PASSWORD)
 npm run dev
 ```
 
 The API contract is [`openapi/dibs.yaml`](openapi/dibs.yaml). With the service running, browse it at
 <http://localhost:3000/docs>.
+
+Demo accounts after seeding: `ana@dibs.test`, `ben@dibs.test`, `cleo@dibs.test` (residents),
+`sam@dibs.test` (staff), `maria@dibs.test` (manager).
+
+Integration tests need a throwaway database: `TEST_DATABASE_URL=postgres://... npm test`. They wipe it.
 
 Checks: `npm test`, `npm run lint`, `npm run format:check`.

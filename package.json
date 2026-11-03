@@ -15,11 +15,16 @@
     "lint": "eslint . && redocly lint openapi/dibs.yaml",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint:api": "redocly lint openapi/dibs.yaml"
+    "lint:api": "redocly lint openapi/dibs.yaml",
+    "migrate": "node-pg-migrate up --migrations-dir migrations",
+    "migrate:down": "node-pg-migrate down --migrations-dir migrations",
+    "seed": "node scripts/seed.js"
   },
   "dependencies": {
+    "bcryptjs": "^2.4.3",
     "express": "^4.22.3",
     "express-openapi-validator": "^5.6.2",
+    "node-pg-migrate": "^7.9.1",
     "pg": "^8.23.1",
     "swagger-ui-express": "^5.0.1",
     "yaml": "^2.9.1"
