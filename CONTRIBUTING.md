@@ -8,7 +8,8 @@ Two founders, one `main` branch, every change through a pull request.
 2. Branch from an up-to-date `main`: `feat/<issue>-<short-name>` or `fix/<issue>-<short-name>`.
 3. Commit small and often, under your own GitHub account. Both founders need visible history.
 4. Open a pull request that says `Closes #<issue>` and fill in the template.
-5. The other founder reviews. Merge only with green CI and one approval.
+5. Merge once CI is green and the Definition of Done is met. A review from the other founder is welcome
+   but not required.
 
 Keep pull requests small (under about 400 changed lines). Split anything bigger.
 
@@ -21,7 +22,8 @@ An issue is closed only when all of these are true:
 - The OpenAPI contract is updated if any request or response changed.
 - Business rules live in `src/services/`, not in route handlers.
 - No secrets in code; any new environment variable is added to `.env.example`.
-- The other founder has reviewed it and can explain it.
+- Both founders can explain it. Walk the other founder through anything they didn't write at the next
+  check-in.
 
 ## Layering rules
 
