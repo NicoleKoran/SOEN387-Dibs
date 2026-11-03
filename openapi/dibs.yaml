@@ -1,0 +1,560 @@
+openapi: 3.1.0
+info:
+  title: Dibs API
+  version: 1.0.0
+  summary: Shared-equipment lending for residential buildings.
+  description: |
+    Dibs lets a building lend its shared equipment (sports gear, board games, tools) to residents and
+    staff. A resident claims one unit of an item type, gets a pickup code by email, collects it at the
+    front desk within 30 minutes, and returns it by the due time.
+
+    **Authentication.** Every operation except `POST /auth/token` and the health checks needs a
+    bearer token from `POST /auth/token`. The token carries the caller's user id, role and building.
+
+    **Errors.** Every error uses the `Problem` shape (RFC 9457 problem details) with content type
+    `application/problem+json`. Stack traces are never returned.
+
+    **Retries.** `POST /loans` requires an `Idempotency-Key` header. Sending the same key with the
+    same body again returns the original response instead of creating a second loan.
+  license:
+    name: UNLICENSED course project
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:3000
+    description: Local development
+tags:
+  - name: auth
+    description: Sign in and get a bearer token.
+  - name: items
+    description: Item types a building lends out, with live availability.
+  - name: loans
+    description: Claiming, picking up and returning items.
+  - name: health
+    description: Liveness and readiness checks for operators.
+security:
+  - bearerAuth: []
+
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      summary: Liveness check
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: The process is up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+  /auth/token:
+    post:
+      tags: [auth]
+      summary: Sign in and get a bearer token
+      operationId: createToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /items:
+    get:
+      tags: [items]
+      summary: List the item types the caller may borrow
+      description: >
+        Returns item types in the caller's building that the caller's role is allowed to borrow,
+        with how many units are free right now. Managers see every item type in their building.
+      operationId: listItems
+      responses:
+        '200':
+          description: Item types the caller can see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemTypeList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [items]
+      summary: Register an item type (managers only)
+      operationId: createItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewItemType'
+      responses:
+        '201':
+          description: Item type registered in the manager's building.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /loans:
+    get:
+      tags: [loans]
+      summary: List loans
+      description: >
+        With `mine=true` (the default for residents), returns the caller's own loans. Staff and
+        managers may pass `mine=false` to see every loan in their building.
+      operationId: listLoans
+      parameters:
+        - name: mine
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: true
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/LoanStatus'
+      responses:
+        '200':
+          description: Loans the caller is allowed to see, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [loans]
+      summary: Claim one unit of an item type
+      description: >
+        Reserves one unit for the caller and starts a 30-minute pickup window. The pickup code is sent
+        by email in the background; this call never waits for the email.
+      operationId: createLoan
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewLoan'
+      responses:
+        '201':
+          description: Loan created and held for pickup.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /loans/{loanId}:
+    parameters:
+      - $ref: '#/components/parameters/LoanId'
+    get:
+      tags: [loans]
+      summary: Get one loan
+      description: >
+        Residents can read only their own loans; anyone else's returns 404 so that loan ids cannot be
+        probed. Staff and managers can read loans in their own building.
+      operationId: getLoan
+      responses:
+        '200':
+          description: The loan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /loans/{loanId}/pickup:
+    parameters:
+      - $ref: '#/components/parameters/LoanId'
+    post:
+      tags: [loans]
+      summary: Confirm pickup with the code (staff only)
+      operationId: pickupLoan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PickupRequest'
+      responses:
+        '200':
+          description: Item handed over; the loan is now checked out with a due time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+
+  /loans/{loanId}/return:
+    parameters:
+      - $ref: '#/components/parameters/LoanId'
+    post:
+      tags: [loans]
+      summary: Record a return (staff only)
+      operationId: returnLoan
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnRequest'
+      responses:
+        '200':
+          description: Item checked back in; the unit is available again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    LoanId:
+      name: loanId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >
+        A unique value per intended claim (a UUID is ideal). Reusing a key with the same body replays
+        the first response; reusing it with a different body returns 422.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+
+  responses:
+    BadRequest:
+      description: The request does not match the contract (malformed JSON, wrong types, missing fields).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing, expired or invalid token, or wrong credentials.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Authenticated, but not allowed (wrong role, other building, item not eligible).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such resource, or one the caller may not see.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: >
+        The request conflicts with current state: no unit available (`none-available`), loan limit
+        reached (`loan-limit`), caller has an overdue loan (`overdue`), or the loan is not in the
+        right state (`invalid-state`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unprocessable:
+      description: >
+        Well-formed but breaks a business rule (bad pickup code, idempotency key reused with a
+        different body, out-of-range values).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          description: A short machine-readable error code, e.g. `none-available`.
+          examples: [none-available]
+        title:
+          type: string
+          examples: [No unit available]
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+        requestId:
+          type: string
+          description: Correlation id, also present in the service logs.
+        errors:
+          type: array
+          description: Field-level problems, for validation errors.
+          items:
+            type: object
+            required: [path, message]
+            properties:
+              path:
+                type: string
+              message:
+                type: string
+
+    Role:
+      type: string
+      enum: [resident, staff, manager]
+
+    TokenRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 200
+
+    TokenResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          description: Seconds until the token expires.
+
+    NewItemType:
+      type: object
+      additionalProperties: false
+      required: [name, count, eligibleRoles, loanHours]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        count:
+          type: integer
+          minimum: 1
+          maximum: 500
+        eligibleRoles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Role'
+        loanHours:
+          type: integer
+          minimum: 1
+          maximum: 168
+          description: How long a borrower may keep one unit after pickup.
+
+    ItemType:
+      type: object
+      required: [id, buildingId, name, count, available, eligibleRoles, loanHours]
+      properties:
+        id:
+          type: string
+          format: uuid
+        buildingId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        count:
+          type: integer
+        available:
+          type: integer
+          minimum: 0
+        eligibleRoles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+        loanHours:
+          type: integer
+
+    ItemTypeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemType'
+
+    LoanStatus:
+      type: string
+      enum: [held, checked_out, returned, expired, cancelled]
+
+    NewLoan:
+      type: object
+      additionalProperties: false
+      required: [itemTypeId]
+      properties:
+        itemTypeId:
+          type: string
+          format: uuid
+
+    PickupRequest:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+
+    ReturnRequest:
+      type: object
+      additionalProperties: false
+      properties: {}
+
+    Loan:
+      type: object
+      required: [id, itemTypeId, borrowerId, status, createdAt, pickupDeadline, overdue]
+      properties:
+        id:
+          type: string
+          format: uuid
+        itemTypeId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        borrowerId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/LoanStatus'
+        createdAt:
+          type: string
+          format: date-time
+        pickupDeadline:
+          type: string
+          format: date-time
+          description: The hold expires if the item is not picked up by this time.
+        pickedUpAt:
+          type: [string, 'null']
+          format: date-time
+        dueAt:
+          type: [string, 'null']
+          format: date-time
+        returnedAt:
+          type: [string, 'null']
+          format: date-time
+        overdue:
+          type: boolean
+          description: True when the loan is checked out past its due time.
+
+    LoanList:
+      type: object
+      required: [loans]
+      properties:
+        loans:
+          type: array
+          items:
+            $ref: '#/components/schemas/Loan'
