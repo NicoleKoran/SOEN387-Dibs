@@ -39,9 +39,9 @@ entry to `docs/AI_LOG.md` the same day. The final report needs three to five goo
 
 ## Commands
 
-| Command                | What it does                 |
-| ---------------------- | ---------------------------- |
-| `npm test`             | Run all tests                |
-| `npm run lint`         | ESLint                       |
-| `npm run format:check` | Prettier check               |
-| `docker compose up`    | Run PostgreSQL and the app   |
+| Command                | What it does               |
+| ---------------------- | -------------------------- |
+| `npm test`             | Run all tests              |
+| `npm run lint`         | ESLint                     |
+| `npm run format:check` | Prettier check             |
+| `docker compose up`    | Run PostgreSQL and the app |
