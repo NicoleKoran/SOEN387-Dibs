@@ -59,7 +59,7 @@ function errorHandler(err, req, res, _next) {
   let detail = err.expose === false ? undefined : err.message;
   if (err.type === 'entity.parse.failed') detail = 'Request body is not valid JSON.';
 
-  return sendProblem(res, status, { type: err.problemType, detail, errors });
+  return sendProblem(res, status, { type: err.problemType, title: err.title, detail, errors });
 }
 
 module.exports = { errorHandler, notFoundHandler, sendProblem };

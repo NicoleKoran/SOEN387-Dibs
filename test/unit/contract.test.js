@@ -1,9 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const request = require('supertest');
-const { createApp } = require('../src/app');
+const { buildApp } = require('../helpers');
 
-const app = createApp();
+const { app } = buildApp();
 
 test('serves the contract at /openapi.yaml', async () => {
   const res = await request(app).get('/openapi.yaml');

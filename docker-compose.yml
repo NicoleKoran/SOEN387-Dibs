@@ -20,6 +20,8 @@ services:
     environment:
       PORT: 3000
       DATABASE_URL: postgres://${POSTGRES_USER:-dibs}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-dibs}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      TOKEN_TTL_SECONDS: ${TOKEN_TTL_SECONDS:-3600}
     ports:
       - '3000:3000'
     depends_on:
