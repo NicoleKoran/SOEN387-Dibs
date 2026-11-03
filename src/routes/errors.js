@@ -27,7 +27,7 @@ const TYPES = {
   500: 'internal',
 };
 
-function sendProblem(res, status, { type, title, detail, errors } = {}) {
+function sendProblem(res, status, { type, title, detail, errors, requestId } = {}) {
   const body = {
     type: type || TYPES[status] || 'error',
     title: title || TITLES[status] || 'Error',
@@ -35,11 +35,12 @@ function sendProblem(res, status, { type, title, detail, errors } = {}) {
   };
   if (detail) body.detail = detail;
   if (errors && errors.length) body.errors = errors;
+  if (requestId) body.requestId = requestId;
   res.status(status).type('application/problem+json').send(JSON.stringify(body));
 }
 
 function notFoundHandler(req, res) {
-  sendProblem(res, 404, { detail: `No route for ${req.method} ${req.path}` });
+  sendProblem(res, 404, { detail: `No route for ${req.method} ${req.path}`, requestId: req.id });
 }
 
 // eslint-disable-next-line no-unused-vars
@@ -48,8 +49,13 @@ function errorHandler(err, req, res, _next) {
     Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 500;
 
   if (status === 500) {
-    console.error(err);
-    return sendProblem(res, 500, { detail: 'Something went wrong on our side.' });
+    // Full error (with stack) goes to our logs only, tagged with the request id so it can
+    // be found from what the caller sees. The caller gets a generic message.
+    console.error(`[${req.id}]`, err);
+    return sendProblem(res, 500, {
+      detail: 'Something went wrong on our side.',
+      requestId: req.id,
+    });
   }
 
   const errors = Array.isArray(err.errors)
@@ -58,8 +64,15 @@ function errorHandler(err, req, res, _next) {
 
   let detail = err.expose === false ? undefined : err.message;
   if (err.type === 'entity.parse.failed') detail = 'Request body is not valid JSON.';
+  if (err.type === 'entity.too.large') detail = 'Request body is larger than 100 kB.';
 
-  return sendProblem(res, status, { type: err.problemType, title: err.title, detail, errors });
+  return sendProblem(res, status, {
+    type: err.problemType,
+    title: err.title,
+    detail,
+    errors,
+    requestId: req.id,
+  });
 }
 
 module.exports = { errorHandler, notFoundHandler, sendProblem };

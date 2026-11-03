@@ -6,6 +6,7 @@ const { authRouter } = require('./routes/auth');
 const { requireAuth } = require('./routes/authenticate');
 const { itemsRouter } = require('./routes/items');
 const { errorHandler, notFoundHandler } = require('./routes/errors');
+const { requestId } = require('./routes/request-id');
 const { loadSpec, contractDocsRouter, contractValidator } = require('./contract');
 
 /**
@@ -18,6 +19,7 @@ function createApp(services) {
   const spec = loadSpec();
 
   app.disable('x-powered-by');
+  app.use(requestId());
   app.use(express.json({ limit: '100kb' }));
 
   // Public, outside the contract validator.

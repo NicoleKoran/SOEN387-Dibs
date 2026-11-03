@@ -53,7 +53,8 @@ test('wrong password and unknown email give the same 401', async () => {
     .send({ email: 'who@dibs.test', password: 'nope' });
   assert.strictEqual(wrong.status, 401);
   assert.strictEqual(unknown.status, 401);
-  assert.deepStrictEqual(wrong.body, unknown.body);
+  const strip = ({ requestId: _id, ...rest }) => rest;
+  assert.deepStrictEqual(strip(wrong.body), strip(unknown.body));
   assert.match(wrong.headers['content-type'], /problem\+json/);
 });
 
