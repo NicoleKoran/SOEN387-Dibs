@@ -1,12 +1,20 @@
-// Entry point: load config, connect to the database, start listening.
+// Entry point: load config, wire data → services → app, start listening.
 const { loadConfig } = require('./config');
 const { createPool } = require('./data/db');
+const { createUserRepo } = require('./data/users');
+const { createAuthService } = require('./services/auth');
 const { createApp } = require('./app');
 
 async function main() {
   const config = loadConfig();
   const pool = createPool(config.databaseUrl);
-  const app = createApp();
+
+  const auth = createAuthService({
+    users: createUserRepo(pool),
+    jwtSecret: config.jwtSecret,
+    tokenTtlSeconds: config.tokenTtlSeconds,
+  });
+  const app = createApp({ auth });
 
   const server = app.listen(config.port, () => {
     console.log(`Dibs listening on port ${config.port} (${config.env})`);

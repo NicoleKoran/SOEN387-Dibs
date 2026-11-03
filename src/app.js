@@ -1,11 +1,17 @@
-// Builds the Express app. Kept separate from server.js so tests can use it
-// without opening a port.
+// Builds the Express app from its services. Kept separate from server.js so
+// tests can pass in fakes and use the app without opening a port.
 const express = require('express');
 const { healthRouter } = require('./routes/health');
+const { authRouter } = require('./routes/auth');
+const { requireAuth } = require('./routes/authenticate');
 const { errorHandler, notFoundHandler } = require('./routes/errors');
 const { loadSpec, contractDocsRouter, contractValidator } = require('./contract');
 
-function createApp() {
+/**
+ * @param {object} services
+ * @param {ReturnType<import('./services/auth').createAuthService>} services.auth
+ */
+function createApp(services) {
   const app = express();
   const spec = loadSpec();
 
@@ -17,7 +23,13 @@ function createApp() {
 
   // Every request below this line must match openapi/dibs.yaml.
   app.use(contractValidator(spec));
+
+  // Public routes.
   app.use(healthRouter());
+  app.use(authRouter(services));
+
+  // Everything after this needs a valid token.
+  app.use(requireAuth(services));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

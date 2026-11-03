@@ -9,11 +9,21 @@ function required(name) {
   return value;
 }
 
+function jwtSecret() {
+  const secret = required('JWT_SECRET');
+  if (secret.length < 32) {
+    throw new Error('JWT_SECRET must be at least 32 characters long');
+  }
+  return secret;
+}
+
 function loadConfig() {
   return {
     env: process.env.NODE_ENV || 'development',
     port: Number(process.env.PORT || 3000),
     databaseUrl: required('DATABASE_URL'),
+    jwtSecret: jwtSecret(),
+    tokenTtlSeconds: Number(process.env.TOKEN_TTL_SECONDS || 3600),
   };
 }
 
