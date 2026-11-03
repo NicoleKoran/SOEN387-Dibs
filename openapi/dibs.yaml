@@ -117,6 +117,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
 
@@ -332,7 +334,8 @@ components:
             $ref: '#/components/schemas/Problem'
     Conflict:
       description: >
-        The request conflicts with current state: no unit available (`none-available`), loan limit
+        The request conflicts with current state: an item type with that name already exists
+        (`duplicate-item`), no unit available (`none-available`), loan limit
         reached (`loan-limit`), caller has an overdue loan (`overdue`), or the loan is not in the
         right state (`invalid-state`).
       content:

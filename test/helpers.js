@@ -2,6 +2,8 @@
 const bcrypt = require('bcryptjs');
 const { createAuthService } = require('../src/services/auth');
 const { createApp } = require('../src/app');
+const { createItemService } = require('../src/services/items');
+const { randomUUID } = require('node:crypto');
 
 const TEST_SECRET = 'test-secret-that-is-at-least-32-characters-long';
 const PASSWORD = 'correct horse battery staple';
@@ -45,9 +47,39 @@ function fakeUserRepo(users = USERS) {
   };
 }
 
+// In-memory stand-in for src/data/items.js with the same behaviour.
+function fakeItemRepo(seed = []) {
+  const rows = seed.map((i) => ({ ...i }));
+  return {
+    rows,
+    async listForBuilding(buildingId, role) {
+      return rows
+        .filter((i) => i.buildingId === buildingId && (!role || i.eligibleRoles.includes(role)))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((i) => ({ ...i }));
+    },
+    async create(buildingId, input) {
+      if (rows.some((i) => i.buildingId === buildingId && i.name === input.name)) return null;
+      const item = {
+        id: randomUUID(),
+        buildingId,
+        name: input.name,
+        description: input.description ?? null,
+        count: input.count,
+        available: input.count,
+        eligibleRoles: [...input.eligibleRoles].sort(),
+        loanHours: input.loanHours,
+      };
+      rows.push(item);
+      return { ...item };
+    },
+  };
+}
+
 function buildServices(overrides = {}) {
   const auth = createAuthService({ users: fakeUserRepo(), jwtSecret: TEST_SECRET });
-  return { auth, ...overrides };
+  const items = createItemService({ items: fakeItemRepo() });
+  return { auth, items, ...overrides };
 }
 
 function buildApp(overrides) {
@@ -55,7 +87,19 @@ function buildApp(overrides) {
   return { app: createApp(services), services };
 }
 
+/** Signs a token for one of USERS directly, for tests that don't exercise sign-in. */
+function tokenFor(user) {
+  const jwt = require('jsonwebtoken');
+  return jwt.sign({ role: user.role, building: user.building_id }, TEST_SECRET, {
+    algorithm: 'HS256',
+    subject: user.id,
+    expiresIn: 600,
+  });
+}
+
 module.exports = {
+  fakeItemRepo,
+  tokenFor,
   TEST_SECRET,
   PASSWORD,
   USERS,
