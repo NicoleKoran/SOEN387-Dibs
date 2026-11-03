@@ -60,4 +60,7 @@ export $(grep -v '^#' .env | xargs)
 npm run dev
 ```
 
+The API contract is [`openapi/dibs.yaml`](openapi/dibs.yaml). With the service running, browse it at
+<http://localhost:3000/docs>.
+
 Checks: `npm test`, `npm run lint`, `npm run format:check`.
