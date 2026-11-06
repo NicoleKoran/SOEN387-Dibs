@@ -17,6 +17,16 @@ function jwtSecret() {
   return secret;
 }
 
+function maxActiveLoans() {
+  const raw = process.env.MAX_ACTIVE_LOANS;
+  if (raw === undefined || raw === '') return 3;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) {
+    throw new Error('MAX_ACTIVE_LOANS must be a positive whole number');
+  }
+  return n;
+}
+
 function loadConfig() {
   return {
     env: process.env.NODE_ENV || 'development',
@@ -24,6 +34,7 @@ function loadConfig() {
     databaseUrl: required('DATABASE_URL'),
     jwtSecret: jwtSecret(),
     tokenTtlSeconds: Number(process.env.TOKEN_TTL_SECONDS || 3600),
+    maxActiveLoans: maxActiveLoans(),
   };
 }
 
