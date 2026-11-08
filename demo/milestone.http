@@ -1,0 +1,120 @@
+# Milestone demo requests (issue #20). Run them top to bottom, one by one.
+#
+# Made for the VS Code "REST Client" extension (humao.rest-client): open this file and click
+# "Send Request" above each block. Each sign-in saves its token, so later requests reuse it.
+# No VS Code? Every request here can also be sent from Swagger UI at http://localhost:3000/docs.
+#
+# Before you start: the database is migrated and seeded, and the app is running (see
+# docs/milestone-demo.md). Set @password to the SEED_PASSWORD from your .env.
+
+@base = http://localhost:3000
+@password = change-me-too
+
+# Change this before every new run. Re-using an old key replays that old loan (which is the point
+# of step 4, but not what you want at step 3 of a fresh run).
+@claimKey = milestone-demo-01
+
+# Paste the pickup code here before step 6b (see the psql command in docs/milestone-demo.md).
+@code = 000000
+
+
+### 1. Ana (resident) signs in
+# @name ana
+POST {{base}}/auth/token
+Content-Type: application/json
+
+{"email": "ana@dibs.test", "password": "{{password}}"}
+
+@anaToken = {{ana.response.body.accessToken}}
+
+
+### 2. Ana lists what she can borrow (Basketball: 5 available)
+# @name items
+GET {{base}}/items
+Authorization: Bearer {{anaToken}}
+
+@ballId = {{items.response.body.$.items[0].id}}
+
+
+### 3. Ana claims a basketball: 201, status "held", 30-minute pickup deadline
+# @name claim
+POST {{base}}/loans
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+Idempotency-Key: {{claimKey}}
+
+{"itemTypeId": "{{ballId}}"}
+
+@loanId = {{claim.response.body.id}}
+
+
+### 4. Her phone retries the same request: same loan back, Idempotent-Replayed: true, no 2nd loan
+POST {{base}}/loans
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+Idempotency-Key: {{claimKey}}
+
+{"itemTypeId": "{{ballId}}"}
+
+
+### 5. Sam (front desk) signs in
+# @name sam
+POST {{base}}/auth/token
+Content-Type: application/json
+
+{"email": "sam@dibs.test", "password": "{{password}}"}
+
+@samToken = {{sam.response.body.accessToken}}
+
+
+### 6a. Wrong pickup code: 422 bad-pickup-code, loan stays held
+POST {{base}}/loans/{{loanId}}/pickup
+Authorization: Bearer {{samToken}}
+Content-Type: application/json
+
+{"code": "999999"}
+
+
+### 6b. Right code (set @code above): 200, "checked_out", due 4 hours later
+POST {{base}}/loans/{{loanId}}/pickup
+Authorization: Bearer {{samToken}}
+Content-Type: application/json
+
+{"code": "{{code}}"}
+
+
+### 7a. Sam checks it back in: 200, "returned"
+POST {{base}}/loans/{{loanId}}/return
+Authorization: Bearer {{samToken}}
+
+
+### 7b. Return it twice: 409 invalid-state (guarded update, the unit is not added back twice)
+POST {{base}}/loans/{{loanId}}/return
+Authorization: Bearer {{samToken}}
+
+
+### 7c. Basketball is back to 5 available
+GET {{base}}/items
+Authorization: Bearer {{anaToken}}
+
+
+### 8a. Security: Ana tries to do the front desk's job: 403 forbidden
+POST {{base}}/loans/{{loanId}}/pickup
+Authorization: Bearer {{anaToken}}
+Content-Type: application/json
+
+{"code": "{{code}}"}
+
+
+### 8b. Security: a token that claims role "manager", signed with a guessed secret: 401
+GET {{base}}/items
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoibWFuYWdlciIsImJ1aWxkaW5nIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAwIiwiaWF0IjoxNzk0MTc0OTAyLCJleHAiOjIxMDk1MzQ5MDIsInN1YiI6IjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSJ9.LXh1ZYMGleQP6m-ojZKCU7wy5H-jk1r_NZ997aNE4jk
+
+
+### 8c. Security: the same claims with "alg": "none" and no signature at all: 401
+GET {{base}}/items
+Authorization: Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJyb2xlIjoibWFuYWdlciIsImJ1aWxkaW5nIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAwIiwic3ViIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiZXhwIjo0MTAyNDQ0ODAwfQ.
+
+
+### 8d. Security: no token: 401
+GET {{base}}/items
