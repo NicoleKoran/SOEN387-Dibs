@@ -22,6 +22,8 @@ let ana;
 let sam;
 let ballId;
 let ladderId;
+let bea;
+let cratesId;
 
 before(async () => {
   if (!url) return;
@@ -36,8 +38,8 @@ before(async () => {
   );
   const buildingId = building.rows[0].id;
 
-  async function addUser(role) {
-    const email = `${role}-${buildingId}@dibs.test`;
+  async function addUser(role, label = role) {
+    const email = `${label}-${buildingId}@dibs.test`;
     const { rows } = await pool.query(
       `INSERT INTO users (building_id, email, name, password_hash, role)
        VALUES ($1, $2, $2, 'x', $3) RETURNING id, role`,
@@ -47,6 +49,7 @@ before(async () => {
   }
   ana = await addUser('resident');
   sam = await addUser('staff');
+  bea = await addUser('resident', 'bea');
 
   async function addItem(name, roles, count) {
     const { rows } = await pool.query(
@@ -64,6 +67,7 @@ before(async () => {
   }
   ballId = await addItem('Basketball', ['resident', 'staff'], 5);
   ladderId = await addItem('Folding ladder', ['staff'], 1);
+  cratesId = await addItem('Moving crate', ['resident'], 10);
 
   const itemRepo = createItemRepo(pool);
   app = createApp({
@@ -128,4 +132,19 @@ test('the wrong role is refused and a fourth active loan stops at three', opts, 
   const empty = await claim(sam, ladderId);
   assert.strictEqual(empty.status, 409);
   assert.strictEqual(empty.body.type, 'none-available');
+});
+
+test('parallel claims by one person still stop at the cap', opts, async () => {
+  const results = await Promise.all(Array.from({ length: 10 }, () => claim(bea, cratesId)));
+  const created = results.filter((res) => res.status === 201);
+  const limited = results.filter((res) => res.status === 409 && res.body.type === 'loan-limit');
+  assert.strictEqual(created.length, 3);
+  assert.strictEqual(limited.length, 7);
+
+  const { rows } = await pool.query(
+    "SELECT count(*)::int AS n FROM loans WHERE borrower_id = $1 AND status IN ('held', 'checked_out')",
+    [bea.id],
+  );
+  assert.strictEqual(rows[0].n, 3);
+  assert.strictEqual(await available(cratesId), 7);
 });
