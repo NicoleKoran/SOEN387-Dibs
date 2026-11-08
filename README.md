@@ -71,3 +71,10 @@ Demo accounts after seeding: `ana@dibs.test`, `ben@dibs.test`, `cleo@dibs.test` 
 Integration tests need a throwaway database: `TEST_DATABASE_URL=postgres://... npm test`. They wipe it.
 
 Checks: `npm test`, `npm run lint`, `npm run format:check`.
+
+### Race demo
+
+`npm run race` fires 50 simultaneous claims at an item with 5 units through the real API. It must end
+with 5 loans, 45 `409 none-available` and 0 units left. `npm run race -- --naive` swaps in a
+read-then-write claim that oversells, to show the bug the guarded `UPDATE` prevents. Both need
+`DATABASE_URL` and a migrated database; the scratch data is deleted afterwards. CI runs both.

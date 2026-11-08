@@ -18,7 +18,8 @@
     "lint:api": "redocly lint openapi/dibs.yaml",
     "migrate": "node-pg-migrate up --migrations-dir migrations",
     "migrate:down": "node-pg-migrate down --migrations-dir migrations",
-    "seed": "node scripts/seed.js"
+    "seed": "node scripts/seed.js",
+    "race": "node scripts/race.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
