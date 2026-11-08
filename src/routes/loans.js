@@ -1,5 +1,5 @@
-// Interface layer: POST /loans. The idempotency key is required by the contract;
-// replaying it is issue #13 and is not handled here.
+// Interface layer: /loans. Translates HTTP to the loan service and back.
+// The pickup code stays on the service object and is never sent to the client.
 const express = require('express');
 
 function iso(value) {
@@ -27,10 +27,45 @@ function toJson(loan) {
 function loansRouter({ loans }) {
   const router = express.Router();
 
+  // The idempotency key is required by the contract; replaying it is issue #13.
   router.post('/loans', async (req, res, next) => {
     try {
       const loan = await loans.claim(req.user, req.body);
       res.status(201).location(`/loans/${loan.id}`).json(toJson(loan));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/loans', async (req, res, next) => {
+    try {
+      const list = await loans.listLoans(req.user, req.query);
+      res.json({ loans: list.map(toJson) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/loans/:loanId', async (req, res, next) => {
+    try {
+      res.json(toJson(await loans.getLoan(req.user, req.params.loanId)));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/loans/:loanId/pickup', async (req, res, next) => {
+    try {
+      const loan = await loans.pickup(req.user, req.params.loanId, req.body.code);
+      res.json(toJson(loan));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/loans/:loanId/return', async (req, res, next) => {
+    try {
+      res.json(toJson(await loans.returnLoan(req.user, req.params.loanId)));
     } catch (err) {
       next(err);
     }
