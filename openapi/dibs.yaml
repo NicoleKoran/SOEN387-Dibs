@@ -321,7 +321,9 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     Forbidden:
-      description: Authenticated, but not allowed (wrong role, other building, item not eligible).
+      description: >
+        Authenticated, but not allowed. `forbidden` means the caller has the wrong role for
+        the operation. `not-eligible` means the caller's role cannot borrow that item type.
       content:
         application/problem+json:
           schema:

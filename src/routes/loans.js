@@ -27,6 +27,16 @@ function toJson(loan) {
 function loansRouter({ loans }) {
   const router = express.Router();
 
+  // The idempotency key is required by the contract; replaying it is issue #13.
+  router.post('/loans', async (req, res, next) => {
+    try {
+      const loan = await loans.claim(req.user, req.body);
+      res.status(201).location(`/loans/${loan.id}`).json(toJson(loan));
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.get('/loans', async (req, res, next) => {
     try {
       const list = await loans.listLoans(req.user, req.query);

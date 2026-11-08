@@ -43,6 +43,76 @@ function createLoanRepo(pool) {
   return {
     findById,
 
+    async countActive(borrowerId) {
+      const { rows } = await pool.query(
+        `SELECT count(*)::int AS n
+           FROM loans
+          WHERE borrower_id = $1 AND status IN ('held', 'checked_out')`,
+        [borrowerId],
+      );
+      return rows[0].n;
+    },
+
+    /**
+     * Decrements stock and inserts a held loan in one transaction.
+     * Returns { error: 'loan-limit' | 'none-available' } when the row changed
+     * between the service check and this statement.
+     */
+    async createHeld({
+      itemTypeId,
+      borrowerId,
+      buildingId,
+      pickupCode,
+      pickupDeadline,
+      maxActiveLoans,
+    }) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        // Lock the borrower's row so two claims by the same person run one at a
+        // time. Without it, both can count the same active loans under READ
+        // COMMITTED and both insert, going past the cap.
+        await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [borrowerId]);
+        const active = await client.query(
+          `SELECT count(*)::int AS n
+             FROM loans
+            WHERE borrower_id = $1 AND status IN ('held', 'checked_out')`,
+          [borrowerId],
+        );
+        if (active.rows[0].n >= maxActiveLoans) {
+          await client.query('ROLLBACK');
+          return { error: 'loan-limit' };
+        }
+        const updated = await client.query(
+          `UPDATE item_types
+              SET available = available - 1
+            WHERE id = $1 AND building_id = $2 AND available > 0
+            RETURNING id`,
+          [itemTypeId, buildingId],
+        );
+        if (updated.rowCount === 0) {
+          await client.query('ROLLBACK');
+          return { error: 'none-available' };
+        }
+        const inserted = await client.query(
+          `INSERT INTO loans (item_type_id, borrower_id, building_id, pickup_code, pickup_deadline)
+           VALUES ($1, $2, $3, $4, $5)
+           RETURNING id`,
+          [itemTypeId, borrowerId, buildingId, pickupCode, pickupDeadline],
+        );
+        const { rows } = await client.query(`${SELECT_LOANS} WHERE l.id = $1`, [
+          inserted.rows[0].id,
+        ]);
+        await client.query('COMMIT');
+        return { loan: toLoan(rows[0]) };
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
     listForBorrower(borrowerId, status) {
       return list('l.borrower_id = $1', [borrowerId], status);
     },

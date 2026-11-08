@@ -59,6 +59,10 @@ function fakeItemRepo(seed = []) {
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((i) => ({ ...i }));
     },
+    async findById(id) {
+      const item = rows.find((i) => i.id === id);
+      return item ? { ...item, eligibleRoles: [...item.eligibleRoles] } : null;
+    },
     async create(buildingId, input) {
       if (rows.some((i) => i.buildingId === buildingId && i.name === input.name)) return null;
       const item = {

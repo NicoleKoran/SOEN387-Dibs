@@ -8,8 +8,10 @@ const path = require('node:path');
 const { createPool } = require('../../src/data/db');
 const { createUserRepo } = require('../../src/data/users');
 const { createItemRepo } = require('../../src/data/items');
+const { createLoanRepo } = require('../../src/data/loans');
 const { createAuthService } = require('../../src/services/auth');
 const { createItemService } = require('../../src/services/items');
+const { createLoanService } = require('../../src/services/loans');
 const { createApp } = require('../../src/app');
 const { loadSpec } = require('../../src/contract');
 const { seed } = require('../../scripts/seed');
@@ -33,13 +35,16 @@ function migrate() {
   });
 }
 
-async function call(method, route, { token, body, query } = {}) {
-  const pathAndQuery = query ? `${route}?${new URLSearchParams(query)}` : route;
+// `route` is the contract path; `params` fills its {placeholders}.
+async function call(method, route, { token, body, query, params = {}, headers = {} } = {}) {
+  const filled = route.replace(/\{(\w+)\}/g, (_, name) => params[name]);
+  const pathAndQuery = query ? `${filled}?${new URLSearchParams(query)}` : filled;
   const res = await fetch(base + pathAndQuery, {
     method,
     headers: {
       ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...headers,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
@@ -62,13 +67,19 @@ before(async () => {
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   migrate();
   await seed(pool, PASSWORD);
+  const itemRepo = createItemRepo(pool);
   const app = createApp({
     auth: createAuthService({
       users: createUserRepo(pool),
       jwtSecret: SECRET,
       tokenTtlSeconds: 600,
     }),
-    items: createItemService({ items: createItemRepo(pool) }),
+    items: createItemService({ items: itemRepo }),
+    loans: createLoanService({
+      loans: createLoanRepo(pool),
+      items: itemRepo,
+      code: () => '123456',
+    }),
   });
   server = await new Promise((resolve) => {
     const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
@@ -133,4 +144,66 @@ test('responses from the running service match the contract', opts, async () => 
   });
   assert.strictEqual(duplicate.status, 409);
   assert.strictEqual(duplicate.body.type, 'duplicate-item');
+});
+
+test('loan responses from the running service match the contract', opts, async () => {
+  const login = async (email) =>
+    (await call('POST', '/auth/token', { body: { email, password: PASSWORD } })).body.accessToken;
+  const ana = await login('ana@dibs.test');
+  const ben = await login('ben@dibs.test');
+  const sam = await login('sam@dibs.test');
+
+  const items = await call('GET', '/items', { token: sam });
+  const ball = items.body.items.find((item) => item.name === 'Basketball');
+  const ladder = items.body.items.find((item) => item.name === 'Folding ladder');
+
+  const notEligible = await call('POST', '/loans', {
+    token: ana,
+    headers: { 'idempotency-key': randomUUID() },
+    body: { itemTypeId: ladder.id },
+  });
+  assert.strictEqual(notEligible.status, 403);
+  assert.strictEqual(notEligible.body.type, 'not-eligible');
+
+  const claimed = await call('POST', '/loans', {
+    token: ana,
+    headers: { 'idempotency-key': randomUUID() },
+    body: { itemTypeId: ball.id },
+  });
+  assert.strictEqual(claimed.status, 201);
+  assert.strictEqual(claimed.body.status, 'held');
+  const params = { loanId: claimed.body.id };
+
+  const mine = await call('GET', '/loans', { token: ana, query: { mine: 'true' } });
+  assert.strictEqual(mine.status, 200);
+  assert.ok(mine.body.loans.some((loan) => loan.id === claimed.body.id));
+
+  const own = await call('GET', '/loans/{loanId}', { token: ana, params });
+  assert.strictEqual(own.status, 200);
+
+  const hidden = await call('GET', '/loans/{loanId}', { token: ben, params });
+  assert.strictEqual(hidden.status, 404);
+
+  const wrongCode = await call('POST', '/loans/{loanId}/pickup', {
+    token: sam,
+    params,
+    body: { code: '000000' },
+  });
+  assert.strictEqual(wrongCode.status, 422);
+
+  const picked = await call('POST', '/loans/{loanId}/pickup', {
+    token: sam,
+    params,
+    body: { code: '123456' },
+  });
+  assert.strictEqual(picked.status, 200);
+  assert.strictEqual(picked.body.status, 'checked_out');
+
+  const returned = await call('POST', '/loans/{loanId}/return', { token: sam, params, body: {} });
+  assert.strictEqual(returned.status, 200);
+  assert.strictEqual(returned.body.status, 'returned');
+
+  const again = await call('POST', '/loans/{loanId}/return', { token: sam, params, body: {} });
+  assert.strictEqual(again.status, 409);
+  assert.strictEqual(again.body.type, 'invalid-state');
 });

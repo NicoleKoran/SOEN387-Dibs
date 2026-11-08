@@ -40,6 +40,11 @@ function createItemRepo(pool) {
       return rows.map(toItem);
     },
 
+    async findById(id) {
+      const { rows } = await pool.query(`${SELECT_ITEMS} WHERE t.id = $1 GROUP BY t.id`, [id]);
+      return rows[0] ? toItem(rows[0]) : null;
+    },
+
     /** Inserts an item type and its roles in one transaction. Returns null if the name is taken. */
     async create(buildingId, { name, description, count, eligibleRoles, loanHours }) {
       const client = await pool.connect();

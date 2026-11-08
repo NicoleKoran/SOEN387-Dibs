@@ -18,8 +18,13 @@ async function main() {
     jwtSecret: config.jwtSecret,
     tokenTtlSeconds: config.tokenTtlSeconds,
   });
-  const items = createItemService({ items: createItemRepo(pool) });
-  const loans = createLoanService({ loans: createLoanRepo(pool) });
+  const itemRepo = createItemRepo(pool);
+  const items = createItemService({ items: itemRepo });
+  const loans = createLoanService({
+    loans: createLoanRepo(pool),
+    items: itemRepo,
+    maxActiveLoans: config.maxActiveLoans,
+  });
   const app = createApp({ auth, items, loans });
 
   const server = app.listen(config.port, () => {
