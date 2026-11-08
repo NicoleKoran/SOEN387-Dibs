@@ -27,10 +27,12 @@ function toJson(loan) {
 function loansRouter({ loans }) {
   const router = express.Router();
 
-  // The idempotency key is required by the contract; replaying it is issue #13.
+  // The contract makes Idempotency-Key required, so it is always present here.
+  // A replay answers exactly like the first call, plus Idempotent-Replayed: true.
   router.post('/loans', async (req, res, next) => {
     try {
-      const loan = await loans.claim(req.user, req.body);
+      const { loan, replayed } = await loans.claim(req.user, req.body, req.get('Idempotency-Key'));
+      if (replayed) res.set('Idempotent-Replayed', 'true');
       res.status(201).location(`/loans/${loan.id}`).json(toJson(loan));
     } catch (err) {
       next(err);

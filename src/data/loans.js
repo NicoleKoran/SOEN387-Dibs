@@ -40,8 +40,21 @@ function createLoanRepo(pool) {
       .then(({ rows }) => rows.map(toLoan));
   }
 
+  async function findClaimByKey(db, userId, key) {
+    const { rows } = await db.query(
+      'SELECT request_hash, loan_id FROM idempotency_keys WHERE user_id = $1 AND key = $2',
+      [userId, key],
+    );
+    return rows[0] ? { requestHash: rows[0].request_hash, loanId: rows[0].loan_id } : null;
+  }
+
   return {
     findById,
+
+    /** The claim an Idempotency-Key already produced for this person, or null. */
+    findClaimByKey(userId, key) {
+      return findClaimByKey(pool, userId, key);
+    },
 
     async countActive(borrowerId) {
       const { rows } = await pool.query(
@@ -57,6 +70,10 @@ function createLoanRepo(pool) {
      * Decrements stock and inserts a held loan in one transaction.
      * Returns { error: 'loan-limit' | 'none-available' } when the row changed
      * between the service check and this statement.
+     *
+     * With an idempotency key, the key is stored in the same transaction as the
+     * loan. If the key is already there (a retry that raced the first request),
+     * nothing is created and { existing: { requestHash, loanId } } comes back.
      */
     async createHeld({
       itemTypeId,
@@ -65,6 +82,8 @@ function createLoanRepo(pool) {
       pickupCode,
       pickupDeadline,
       maxActiveLoans,
+      idempotencyKey,
+      requestHash,
     }) {
       const client = await pool.connect();
       try {
@@ -73,6 +92,15 @@ function createLoanRepo(pool) {
         // time. Without it, both can count the same active loans under READ
         // COMMITTED and both insert, going past the cap.
         await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [borrowerId]);
+        // The same lock serializes retries of one claim, so this read cannot miss
+        // a key another transaction is about to commit.
+        if (idempotencyKey) {
+          const existing = await findClaimByKey(client, borrowerId, idempotencyKey);
+          if (existing) {
+            await client.query('ROLLBACK');
+            return { existing };
+          }
+        }
         const active = await client.query(
           `SELECT count(*)::int AS n
              FROM loans
@@ -100,6 +128,13 @@ function createLoanRepo(pool) {
            RETURNING id`,
           [itemTypeId, borrowerId, buildingId, pickupCode, pickupDeadline],
         );
+        if (idempotencyKey) {
+          await client.query(
+            `INSERT INTO idempotency_keys (user_id, key, request_hash, loan_id)
+             VALUES ($1, $2, $3, $4)`,
+            [borrowerId, idempotencyKey, requestHash, inserted.rows[0].id],
+          );
+        }
         const { rows } = await client.query(`${SELECT_LOANS} WHERE l.id = $1`, [
           inserted.rows[0].id,
         ]);

@@ -9,7 +9,13 @@
 // most maxActiveLoans held or checked-out loans. Returned, expired, and
 // cancelled loans do not count. The stock decrement and the cap re-check run
 // in one transaction in the repository.
-const { randomInt } = require('node:crypto');
+//
+// Retries: a claim may carry an idempotency key. The first claim with a key
+// stores it next to the loan, in the same transaction. A later claim by the same
+// person with the same key and the same body gets that loan back instead of a
+// new one; the same key with a different body is refused with 422. Only a
+// successful claim stores the key, so a retry after 409 is tried again for real.
+const { createHash, randomInt } = require('node:crypto');
 const { DomainError, forbidden, notFound } = require('./errors');
 
 const HOLD_MS = 30 * 60 * 1000;
@@ -35,6 +41,22 @@ function noneAvailable() {
   return new DomainError(409, 'none-available', 'No unit available', 'No unit is free right now.');
 }
 
+function keyReused() {
+  return new DomainError(
+    422,
+    'idempotency-key-reused',
+    'Idempotency key reused',
+    'This Idempotency-Key was already used for a different request.',
+  );
+}
+
+// Hash of the fields that define the claim, so key order in the JSON body does not matter.
+function hashClaim(input) {
+  return createHash('sha256')
+    .update(JSON.stringify({ itemTypeId: input.itemTypeId }))
+    .digest('hex');
+}
+
 function canSee(user, loan) {
   if (!loan || loan.buildingId !== user.buildingId) return false;
   if (user.role === 'resident') return loan.borrowerId === user.id;
@@ -56,13 +78,37 @@ function createLoanService({
     throw new Error('maxActiveLoans must be a positive whole number');
   }
 
-  async function claim(user, input) {
+  // Returns the earlier loan for a reused key, or null when the key is new.
+  async function replay(user, idempotencyKey, requestHash, prior) {
+    const found = prior || (await loans.findClaimByKey(user.id, idempotencyKey));
+    if (!found) return null;
+    if (found.requestHash !== requestHash) throw keyReused();
+    return { loan: await loans.findById(found.loanId), replayed: true };
+  }
+
+  /**
+   * Claims one unit. Returns { loan, replayed }; replayed is true when the
+   * idempotency key was seen before and no new loan was created.
+   */
+  async function claim(user, input, idempotencyKey) {
+    const requestHash = hashClaim(input);
+    if (idempotencyKey) {
+      const earlier = await replay(user, idempotencyKey, requestHash);
+      if (earlier) return earlier;
+    }
+
     const item = await items.findById(input.itemTypeId);
     if (!item || item.buildingId !== user.buildingId) throw notFound('No such item type.');
     if (!item.eligibleRoles.includes(user.role)) throw notEligible();
 
     const active = await loans.countActive(user.id);
-    if (active >= maxActiveLoans) throw loanLimit(maxActiveLoans);
+    if (active >= maxActiveLoans) {
+      // A twin request with this key may have committed since the first lookup;
+      // its loan is what pushed us to the cap, so give that loan back.
+      const earlier = idempotencyKey && (await replay(user, idempotencyKey, requestHash));
+      if (earlier) return earlier;
+      throw loanLimit(maxActiveLoans);
+    }
 
     const createdAt = now();
     const result = await loans.createHeld({
@@ -72,10 +118,14 @@ function createLoanService({
       pickupCode: code(),
       pickupDeadline: new Date(createdAt.getTime() + HOLD_MS),
       maxActiveLoans,
+      idempotencyKey,
+      requestHash,
     });
+    if (result && result.existing)
+      return replay(user, idempotencyKey, requestHash, result.existing);
     if (!result || result.error === 'none-available') throw noneAvailable();
     if (result.error === 'loan-limit') throw loanLimit(maxActiveLoans);
-    return result.loan;
+    return { loan: result.loan, replayed: false };
   }
 
   async function requireVisible(user, loanId) {
