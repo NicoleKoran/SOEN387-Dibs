@@ -24,7 +24,7 @@ function loan(overrides) {
     status: 'held',
     pickupCode: '111111',
     createdAt: '2026-11-06T12:00:00.000Z',
-    pickupDeadline: '2026-11-06T12:30:00.000Z',
+    pickupDeadline: '2026-11-06T15:30:00.000Z',
     pickedUpAt: null,
     dueAt: null,
     returnedAt: null,
@@ -199,4 +199,13 @@ test('mine=false is forbidden for a resident and allowed for staff', async () =>
   const staff = await request(app).get('/loans').query({ mine: false }).set(auth(sam));
   assert.strictEqual(staff.status, 200);
   assert.strictEqual(staff.body.loans.length, 2);
+});
+
+test('service: a held loan past its pickup window cannot be picked up', async () => {
+  const { loans, repo } = service([loan({ pickupDeadline: '2026-11-06T14:59:00.000Z' })]);
+  await assert.rejects(
+    loans.pickup(user(sam), ANA_LOAN, '111111'),
+    (err) => err.status === 409 && err.problemType === 'invalid-state',
+  );
+  assert.strictEqual(repo.rows[0].status, 'held');
 });

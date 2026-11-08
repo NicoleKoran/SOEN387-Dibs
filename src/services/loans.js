@@ -50,6 +50,10 @@ function createLoanService({ loans, now = () => new Date() }) {
     if (loan.status !== 'held') {
       throw new DomainError(409, 'invalid-state', 'Conflict', 'Only a held loan can be picked up.');
     }
+    // The expiry job may not have run yet, so check the window here too.
+    if (loan.pickupDeadline && new Date(loan.pickupDeadline) <= now()) {
+      throw new DomainError(409, 'invalid-state', 'Conflict', 'The pickup window has passed.');
+    }
     if (loan.pickupCode !== code) {
       throw new DomainError(
         422,
