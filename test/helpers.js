@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const { createAuthService } = require('../src/services/auth');
 const { createApp } = require('../src/app');
 const { createItemService } = require('../src/services/items');
+const { createLoanService } = require('../src/services/loans');
 const { randomUUID } = require('node:crypto');
 
 const TEST_SECRET = 'test-secret-that-is-at-least-32-characters-long';
@@ -76,10 +77,63 @@ function fakeItemRepo(seed = []) {
   };
 }
 
+function overdue(loan) {
+  return loan.status === 'checked_out' && loan.dueAt != null && new Date(loan.dueAt) < new Date();
+}
+
+function presentLoan(loan) {
+  return loan ? { ...loan, overdue: overdue(loan) } : null;
+}
+
+// In-memory stand-in for src/data/loans.js.
+function fakeLoanRepo(seed = []) {
+  const rows = seed.map((loan) => ({ ...loan }));
+  function matching(list, status) {
+    return list
+      .filter((loan) => !status || loan.status === status)
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .map((loan) => presentLoan(loan));
+  }
+  return {
+    rows,
+    async findById(id) {
+      return presentLoan(rows.find((loan) => loan.id === id));
+    },
+    async listForBorrower(borrowerId, status) {
+      return matching(
+        rows.filter((loan) => loan.borrowerId === borrowerId),
+        status,
+      );
+    },
+    async listForBuilding(buildingId, status) {
+      return matching(
+        rows.filter((loan) => loan.buildingId === buildingId),
+        status,
+      );
+    },
+    async markPickedUp(id, dueAt) {
+      const loan = rows.find((row) => row.id === id && row.status === 'held');
+      if (!loan) return null;
+      loan.status = 'checked_out';
+      loan.pickedUpAt = new Date().toISOString();
+      loan.dueAt = dueAt instanceof Date ? dueAt.toISOString() : dueAt;
+      return presentLoan(loan);
+    },
+    async markReturned(id) {
+      const loan = rows.find((row) => row.id === id && row.status === 'checked_out');
+      if (!loan) return null;
+      loan.status = 'returned';
+      loan.returnedAt = new Date().toISOString();
+      return presentLoan(loan);
+    },
+  };
+}
+
 function buildServices(overrides = {}) {
   const auth = createAuthService({ users: fakeUserRepo(), jwtSecret: TEST_SECRET });
   const items = createItemService({ items: fakeItemRepo() });
-  return { auth, items, ...overrides };
+  const loans = createLoanService({ loans: fakeLoanRepo() });
+  return { auth, items, loans, ...overrides };
 }
 
 function buildApp(overrides) {
@@ -99,6 +153,7 @@ function tokenFor(user) {
 
 module.exports = {
   fakeItemRepo,
+  fakeLoanRepo,
   tokenFor,
   TEST_SECRET,
   PASSWORD,

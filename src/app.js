@@ -5,6 +5,7 @@ const { healthRouter } = require('./routes/health');
 const { authRouter } = require('./routes/auth');
 const { requireAuth } = require('./routes/authenticate');
 const { itemsRouter } = require('./routes/items');
+const { loansRouter } = require('./routes/loans');
 const { errorHandler, notFoundHandler } = require('./routes/errors');
 const { requestId } = require('./routes/request-id');
 const { loadSpec, contractDocsRouter, contractValidator } = require('./contract');
@@ -13,6 +14,7 @@ const { loadSpec, contractDocsRouter, contractValidator } = require('./contract'
  * @param {object} services
  * @param {ReturnType<import('./services/auth').createAuthService>} services.auth
  * @param {ReturnType<import('./services/items').createItemService>} services.items
+ * @param {ReturnType<import('./services/loans').createLoanService>} [services.loans]
  */
 function createApp(services) {
   const app = express();
@@ -35,6 +37,7 @@ function createApp(services) {
   // Everything after this needs a valid token.
   app.use(requireAuth(services));
   app.use(itemsRouter(services));
+  if (services.loans) app.use(loansRouter(services));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
