@@ -15,7 +15,8 @@ info:
     `application/problem+json`. Stack traces are never returned.
 
     **Retries.** `POST /loans` requires an `Idempotency-Key` header. Sending the same key with the
-    same body again returns the original response instead of creating a second loan.
+    same body again returns the original loan (with `Idempotent-Replayed: true`) instead of creating a
+    second one. Keys belong to the caller: two people can use the same key without clashing.
   license:
     name: UNLICENSED course project
     identifier: LicenseRef-Proprietary
@@ -172,11 +173,18 @@ paths:
               $ref: '#/components/schemas/NewLoan'
       responses:
         '201':
-          description: Loan created and held for pickup.
+          description: >
+            Loan created and held for pickup, or, for a retried Idempotency-Key, the loan the first
+            request created.
           headers:
             Location:
               schema:
                 type: string
+            Idempotent-Replayed:
+              description: '`true` when this is a replay of an earlier request with the same key.'
+              schema:
+                type: string
+                enum: ['true']
           content:
             application/json:
               schema:
@@ -346,8 +354,8 @@ components:
             $ref: '#/components/schemas/Problem'
     Unprocessable:
       description: >
-        Well-formed but breaks a business rule (bad pickup code, idempotency key reused with a
-        different body, out-of-range values).
+        Well-formed but breaks a business rule (`bad-pickup-code`, `idempotency-key-reused` when a
+        key comes back with a different body, out-of-range values).
       content:
         application/problem+json:
           schema:

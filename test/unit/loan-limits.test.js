@@ -52,6 +52,9 @@ function fakeClaims(seed = []) {
   return {
     rows,
     failStock: false,
+    async findClaimByKey() {
+      return null;
+    },
     async countActive(borrowerId) {
       return rows.filter(
         (loan) =>
@@ -136,7 +139,7 @@ test('service: returned loans do not count, and the limit is configurable', asyn
     status: 'returned',
   }));
   const { loans } = setup(returned, 1);
-  const first = await loans.claim(user(ana), { itemTypeId: BALL });
+  const { loan: first } = await loans.claim(user(ana), { itemTypeId: BALL });
   assert.strictEqual(first.status, 'held');
   assert.strictEqual(first.pickupDeadline.toISOString(), '2026-11-06T15:30:00.000Z');
   await assert.rejects(
