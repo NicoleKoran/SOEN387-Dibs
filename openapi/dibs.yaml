@@ -322,12 +322,27 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+          example:
+            type: bad-request
+            title: Bad request
+            status: 400
+            detail: 'request/body/itemTypeId must match format "uuid"'
+            requestId: 2a2707cd-5baa-4893-8441-853260879d13
+            errors:
+              - path: /body/itemTypeId
+                message: 'must match format "uuid"'
     Unauthorized:
       description: Missing, expired or invalid token, or wrong credentials.
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+          example:
+            type: unauthorized
+            title: Unauthorized
+            status: 401
+            detail: 'Token is invalid.'
+            requestId: 2a2707cd-5baa-4893-8441-853260879d13
     Forbidden:
       description: >
         Authenticated, but not allowed. `forbidden` means the caller has the wrong role for
@@ -336,12 +351,24 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+          example:
+            type: forbidden
+            title: Forbidden
+            status: 403
+            detail: 'Only front-desk staff can update a loan.'
+            requestId: 2a2707cd-5baa-4893-8441-853260879d13
     NotFound:
       description: No such resource, or one the caller may not see.
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+          example:
+            type: not-found
+            title: Not found
+            status: 404
+            detail: 'No such loan.'
+            requestId: 2a2707cd-5baa-4893-8441-853260879d13
     Conflict:
       description: >
         The request conflicts with current state: an item type with that name already exists
@@ -352,6 +379,12 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+          example:
+            type: none-available
+            title: No unit available
+            status: 409
+            detail: 'No unit is free right now.'
+            requestId: 2a2707cd-5baa-4893-8441-853260879d13
     Unprocessable:
       description: >
         Well-formed but breaks a business rule (`bad-pickup-code`, `idempotency-key-reused` when a
@@ -360,6 +393,12 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+          example:
+            type: bad-pickup-code
+            title: Unprocessable content
+            status: 422
+            detail: 'Pickup code is incorrect.'
+            requestId: 2a2707cd-5baa-4893-8441-853260879d13
 
   schemas:
     Health:
