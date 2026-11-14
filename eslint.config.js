@@ -16,7 +16,7 @@ module.exports = [
     },
   },
   {
-    files: ['src/demo/**/*.js'],
+    files: ['src/demo/**/*.js', 'src/web/**/*.js'],
     languageOptions: {
       sourceType: 'script',
       globals: { ...globals.browser },

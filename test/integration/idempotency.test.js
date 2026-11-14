@@ -106,7 +106,7 @@ test('a new claim is held for 30 minutes with a 6-digit pickup code', opts, asyn
   assert.ok(Math.abs(minutes - 30) < 0.1, `hold was ${minutes} minutes`);
   const { rows } = await pool.query('SELECT pickup_code FROM loans WHERE id = $1', [res.body.id]);
   assert.match(rows[0].pickup_code, /^[0-9]{6}$/);
-  assert.strictEqual(res.body.pickupCode, undefined, 'the code is never sent back');
+  assert.strictEqual(res.body.pickupCode, rows[0].pickup_code, 'the borrower sees their own code');
   assert.strictEqual(await available(item), 2);
 });
 

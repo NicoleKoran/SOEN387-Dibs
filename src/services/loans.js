@@ -63,6 +63,17 @@ function canSee(user, loan) {
   return user.role === 'staff' || user.role === 'manager';
 }
 
+/**
+ * The pickup code the caller may see on this loan, or undefined.
+ * Only the borrower sees it, and only while the loan is held: it works like a
+ * boarding pass in their own signed-in app. Staff never see it, so they must
+ * get it from the person at the desk.
+ */
+function pickupCodeFor(user, loan) {
+  if (!user || !loan || loan.status !== 'held') return undefined;
+  return loan.borrowerId === user.id ? loan.pickupCode : undefined;
+}
+
 function wantsOwnLoans(mine) {
   return mine !== false && mine !== 'false';
 }
@@ -207,4 +218,4 @@ function createLoanService({
   return { claim, listLoans, getLoan, pickup, returnLoan };
 }
 
-module.exports = { createLoanService };
+module.exports = { createLoanService, pickupCodeFor };

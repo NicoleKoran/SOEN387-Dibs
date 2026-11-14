@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dibs</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">D</span>
+        <span>Dibs</span>
+      </div>
+      <nav id="tabs" class="tabs" hidden></nav>
+      <div id="account" class="account" hidden>
+        <span id="who" class="who"></span>
+        <button type="button" id="sign-out" class="link">Sign out</button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <main id="main">
+      <!-- Sign in -->
+      <section id="view-signin" class="view signin">
+        <div class="card signin-card">
+          <h1>Borrow from your building</h1>
+          <p class="muted">Sign in with the account your building gave you.</p>
+          <form id="signin-form" novalidate>
+            <label for="email">Email</label>
+            <input id="email" type="email" autocomplete="username" required />
+            <label for="password">Password</label>
+            <input id="password" type="password" autocomplete="current-password" required />
+            <p id="signin-error" class="error" hidden></p>
+            <button type="submit" class="primary wide">Sign in</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Borrow: item catalogue -->
+      <section id="view-borrow" class="view" hidden>
+        <div class="view-head">
+          <div>
+            <h1>Borrow</h1>
+            <p class="muted">Claim an item, then pick it up at the front desk within 30 minutes.</p>
+          </div>
+          <input
+            id="item-search"
+            type="search"
+            placeholder="Search items"
+            aria-label="Search items"
+          />
+        </div>
+        <div id="item-grid" class="grid"></div>
+      </section>
+
+      <!-- My loans -->
+      <section id="view-mine" class="view" hidden>
+        <div class="view-head">
+          <div>
+            <h1>My loans</h1>
+            <p class="muted">What you have claimed or are borrowing right now.</p>
+          </div>
+        </div>
+        <div id="mine-active" class="stack"></div>
+        <h2 class="section-title">History</h2>
+        <div id="mine-history" class="history"></div>
+      </section>
+
+      <!-- Front desk -->
+      <section id="view-desk" class="view" hidden>
+        <div class="view-head">
+          <div>
+            <h1>Front desk</h1>
+            <p class="muted">Ask the resident for their 6-digit pickup code before handing over.</p>
+          </div>
+          <button type="button" id="desk-refresh" class="ghost">Refresh</button>
+        </div>
+        <div class="columns">
+          <div>
+            <h2 class="section-title">
+              Waiting for pickup <span id="held-count" class="pill"></span>
+            </h2>
+            <div id="desk-held" class="stack"></div>
+          </div>
+          <div>
+            <h2 class="section-title">Checked out <span id="out-count" class="pill"></span></h2>
+            <div id="desk-out" class="stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Manager: items -->
+      <section id="view-items" class="view" hidden>
+        <div class="view-head">
+          <div>
+            <h1>Building items</h1>
+            <p class="muted">
+              Everything your building lends out, and how many are free right now.
+            </p>
+          </div>
+        </div>
+        <div class="columns wide-left">
+          <div class="card flush">
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Free</th>
+                  <th>Loan length</th>
+                  <th>Who may borrow</th>
+                </tr>
+              </thead>
+              <tbody id="items-table"></tbody>
+            </table>
+          </div>
+          <form id="new-item" class="card" novalidate>
+            <h2>Add an item</h2>
+            <label for="ni-name">Name</label>
+            <input id="ni-name" required maxlength="100" placeholder="e.g. Tennis rackets" />
+            <label for="ni-desc">Description <span class="muted">(optional)</span></label>
+            <input id="ni-desc" maxlength="500" />
+            <div class="row2">
+              <div>
+                <label for="ni-count">How many</label>
+                <input id="ni-count" type="number" min="1" max="500" value="1" required />
+              </div>
+              <div>
+                <label for="ni-hours">Loan hours</label>
+                <input id="ni-hours" type="number" min="1" max="168" value="4" required />
+              </div>
+            </div>
+            <fieldset>
+              <legend>Who may borrow</legend>
+              <label class="check"
+                ><input type="checkbox" value="resident" checked /> Residents</label
+              >
+              <label class="check"><input type="checkbox" value="staff" checked /> Staff</label>
+              <label class="check"><input type="checkbox" value="manager" /> Managers</label>
+            </fieldset>
+            <p id="new-item-error" class="error" hidden></p>
+            <button type="submit" class="primary wide">Add item</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Staff and managers: every loan in the building -->
+      <section id="view-all" class="view" hidden>
+        <div class="view-head">
+          <div>
+            <h1>All loans</h1>
+            <p class="muted">Every loan in your building, newest first.</p>
+          </div>
+          <select id="all-filter" aria-label="Filter by status">
+            <option value="">All statuses</option>
+            <option value="held">Waiting for pickup</option>
+            <option value="checked_out">Checked out</option>
+            <option value="returned">Returned</option>
+            <option value="expired">Expired</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div class="card flush">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Borrower</th>
+                <th>Status</th>
+                <th>Claimed</th>
+                <th>Due</th>
+              </tr>
+            </thead>
+            <tbody id="all-table"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
