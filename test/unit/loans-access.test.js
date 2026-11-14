@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const request = require('supertest');
-const { createLoanService } = require('../../src/services/loans');
+const { createLoanService, pickupCodeFor } = require('../../src/services/loans');
 const { buildApp, fakeLoanRepo, tokenFor, USERS, BUILDING_A, BUILDING_B } = require('../helpers');
 
 const [ana, sam, maria, zed] = USERS;
@@ -142,7 +142,7 @@ test('resident A cannot read, pick up, or return resident B’s loan', async () 
   assert.strictEqual(repo.rows.find((row) => row.id === BEN_LOAN).status, 'held');
 });
 
-test('GET /loans?mine=true is only the caller’s loans and hides the pickup code', async () => {
+test('GET /loans?mine=true is only the caller’s loans, with their own pickup code', async () => {
   const { app } = buildApp({ loans: createLoanService({ loans: fakeLoanRepo(seed) }) });
   const res = await request(app).get('/loans').set(auth(ana));
   assert.strictEqual(res.status, 200);
@@ -150,7 +150,7 @@ test('GET /loans?mine=true is only the caller’s loans and hides the pickup cod
     res.body.loans.map((row) => row.id),
     [ANA_LOAN],
   );
-  assert.ok(!('pickupCode' in res.body.loans[0]));
+  assert.strictEqual(res.body.loans[0].pickupCode, '111111');
   assert.strictEqual(res.body.loans[0].overdue, false);
 });
 
@@ -163,6 +163,7 @@ test('staff can read a loan in their building, then pick it up and return it', a
   const seen = await request(app).get(`/loans/${BEN_LOAN}`).set(auth(sam));
   assert.strictEqual(seen.status, 200);
   assert.strictEqual(seen.body.borrowerId, ben.id);
+  assert.ok(!('pickupCode' in seen.body), 'staff never see the pickup code');
 
   const picked = await request(app)
     .post(`/loans/${BEN_LOAN}/pickup`)
@@ -199,6 +200,24 @@ test('mine=false is forbidden for a resident and allowed for staff', async () =>
   const staff = await request(app).get('/loans').query({ mine: false }).set(auth(sam));
   assert.strictEqual(staff.status, 200);
   assert.strictEqual(staff.body.loans.length, 2);
+  assert.ok(
+    staff.body.loans.every((row) => !('pickupCode' in row)),
+    'no codes for staff',
+  );
+
+  const manager = await request(app).get('/loans').query({ mine: false }).set(auth(maria));
+  assert.ok(
+    manager.body.loans.every((row) => !('pickupCode' in row)),
+    'no codes for managers',
+  );
+});
+
+test('service: only the borrower sees the code, and only while the loan is held', () => {
+  const held = loan({});
+  assert.strictEqual(pickupCodeFor(user(ana), held), '111111');
+  assert.strictEqual(pickupCodeFor(user(ben), held), undefined);
+  assert.strictEqual(pickupCodeFor(user(sam), held), undefined);
+  assert.strictEqual(pickupCodeFor(user(ana), loan({ status: 'checked_out' })), undefined);
 });
 
 test('service: a held loan past its pickup window cannot be picked up', async () => {

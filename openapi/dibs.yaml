@@ -580,6 +580,15 @@ components:
         borrowerId:
           type: string
           format: uuid
+        borrowerName:
+          type: string
+          description: The borrower's display name, for the front desk.
+        pickupCode:
+          type: string
+          pattern: '^[0-9]{6}$'
+          description: >
+            Only present for the borrower, on their own loan, while it is `held`. Staff never
+            receive it and must get it from the person at the desk.
         status:
           $ref: '#/components/schemas/LoanStatus'
         createdAt:

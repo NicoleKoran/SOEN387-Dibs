@@ -65,6 +65,12 @@ npm run dev
 The API contract is [`openapi/dibs.yaml`](openapi/dibs.yaml). With the service running, browse it at
 <http://localhost:3000/docs>.
 
+The web app for residents, front-desk staff and managers is at <http://localhost:3000/> (it opens
+`/app/`). Residents browse items, claim one and see their pickup code and due time; the front desk
+hands items over with the resident's code and records returns; managers add item types and see every
+loan in the building. It is plain HTML/CSS/JS in `src/web/` that calls the public API like any other
+client.
+
 A small test front end is served at <http://localhost:3000/demo/>. It signs in, claims, picks up
 and returns through the same public API, and logs every request and response on the page.
 

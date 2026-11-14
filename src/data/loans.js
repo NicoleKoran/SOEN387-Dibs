@@ -1,11 +1,13 @@
 // Data-source layer for loans. Nothing else should query the loans table.
 const SELECT_LOANS = `
-  SELECT l.id, l.item_type_id, t.name AS item_name, l.borrower_id, l.building_id,
+  SELECT l.id, l.item_type_id, t.name AS item_name, l.borrower_id, u.name AS borrower_name,
+         l.building_id,
          l.status, l.pickup_code, l.created_at, l.pickup_deadline, l.picked_up_at,
          l.due_at, l.returned_at, t.loan_hours,
          (l.status = 'checked_out' AND l.due_at IS NOT NULL AND l.due_at < now()) AS overdue
     FROM loans l
-    JOIN item_types t ON t.id = l.item_type_id`;
+    JOIN item_types t ON t.id = l.item_type_id
+    JOIN users u ON u.id = l.borrower_id`;
 
 function toLoan(row) {
   return {
@@ -13,6 +15,7 @@ function toLoan(row) {
     itemTypeId: row.item_type_id,
     itemName: row.item_name,
     borrowerId: row.borrower_id,
+    borrowerName: row.borrower_name,
     buildingId: row.building_id,
     status: row.status,
     pickupCode: row.pickup_code,
