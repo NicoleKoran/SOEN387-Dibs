@@ -65,6 +65,9 @@ npm run dev
 The API contract is [`openapi/dibs.yaml`](openapi/dibs.yaml). With the service running, browse it at
 <http://localhost:3000/docs>.
 
+A small test front end is served at <http://localhost:3000/demo/>. It signs in, claims, picks up
+and returns through the same public API, and logs every request and response on the page.
+
 Demo accounts after seeding: `ana@dibs.test`, `ben@dibs.test`, `cleo@dibs.test` (residents),
 `sam@dibs.test` (staff), `maria@dibs.test` (manager).
 

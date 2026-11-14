@@ -8,6 +8,7 @@ const { itemsRouter } = require('./routes/items');
 const { loansRouter } = require('./routes/loans');
 const { errorHandler, notFoundHandler } = require('./routes/errors');
 const { requestId } = require('./routes/request-id');
+const { demoRouter } = require('./routes/demo');
 const { loadSpec, contractDocsRouter, contractValidator } = require('./contract');
 
 /**
@@ -26,6 +27,7 @@ function createApp(services) {
 
   // Public, outside the contract validator.
   app.use(contractDocsRouter(spec));
+  app.use(demoRouter());
 
   // Every request below this line must match openapi/dibs.yaml.
   app.use(contractValidator(spec));

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dibs demo</title>
+    <link rel="stylesheet" href="demo.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <h1>Dibs demo</h1>
+        <p class="sub">
+          A test front end. Every button sends a real request to the Dibs API; the log on the right
+          shows exactly what was sent and what came back.
+        </p>
+      </div>
+      <p id="who" class="who">Not signed in</p>
+    </header>
+
+    <main class="layout">
+      <div class="controls">
+        <section class="panel">
+          <h2>1 · Sign in</h2>
+          <label for="password">Demo password (SEED_PASSWORD)</label>
+          <input id="password" type="password" autocomplete="off" placeholder="demo-pass-123" />
+          <div class="buttons">
+            <button type="button" data-signin="ana@dibs.test">Ana · resident</button>
+            <button type="button" data-signin="ben@dibs.test">Ben · resident</button>
+            <button type="button" data-signin="sam@dibs.test">Sam · front desk</button>
+            <button type="button" data-signin="maria@dibs.test">Maria · manager</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>2 · Items</h2>
+            <button type="button" id="refresh-items" class="ghost">Refresh</button>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Free</th>
+                <th>Who may borrow</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="items">
+              <tr>
+                <td colspan="4" class="empty">Sign in to see items.</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="buttons">
+            <button type="button" id="retry-claim" disabled>Send the same claim again</button>
+          </div>
+          <p class="hint">
+            A retry reuses the same <code>Idempotency-Key</code>, like a phone resending after bad
+            Wi-Fi. It returns the first loan with <code>Idempotent-Replayed: true</code>.
+          </p>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>3 · Loans</h2>
+            <button type="button" id="refresh-loans" class="ghost">Refresh</button>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Status</th>
+                <th>Front desk</th>
+              </tr>
+            </thead>
+            <tbody id="loans">
+              <tr>
+                <td colspan="3" class="empty">Sign in to see loans.</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="hint">
+            Residents see their own loans; staff and managers see the whole building. The pickup
+            code is emailed in the next phase. For now read it with
+            <code
+              >docker compose exec db psql -U dibs -d dibs -Atc "SELECT pickup_code FROM loans ORDER
+              BY created_at DESC LIMIT 1"</code
+            >
+          </p>
+        </section>
+
+        <section class="panel">
+          <h2>4 · Security checks</h2>
+          <p class="hint">
+            Each one sends <code>GET /items</code> with a bad token. All should get 401.
+          </p>
+          <div class="buttons">
+            <button type="button" data-attack="forged">Forged “manager” token</button>
+            <button type="button" data-attack="none">Token with alg: none</button>
+            <button type="button" data-attack="missing">No token</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel log-panel">
+        <div class="panel-head">
+          <h2>Requests and responses</h2>
+          <button type="button" id="clear-log" class="ghost">Clear</button>
+        </div>
+        <ol id="log" class="log"></ol>
+      </section>
+    </main>
+
+    <script src="demo.js"></script>
+  </body>
+</html>
