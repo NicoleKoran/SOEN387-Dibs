@@ -40,3 +40,32 @@ test('loadConfig rejects a non-integer loan limit', () => {
     delete process.env.MAX_ACTIVE_LOANS;
   }
 });
+
+test('email settings default to a 5 s timeout and 5 tries, worker on, no key', () => {
+  process.env.DATABASE_URL = 'postgres://x:y@localhost:5432/z';
+  process.env.JWT_SECRET = 'x'.repeat(32);
+  const { email } = loadConfig();
+  assert.strictEqual(email.worker, true);
+  assert.strictEqual(email.apiKey, null);
+  assert.strictEqual(email.apiUrl, 'https://api.resend.com');
+  assert.strictEqual(email.timeoutMs, 5000);
+  assert.strictEqual(email.maxAttempts, 5);
+});
+
+test('email settings come from the environment and are checked', () => {
+  process.env.DATABASE_URL = 'postgres://x:y@localhost:5432/z';
+  process.env.JWT_SECRET = 'x'.repeat(32);
+  process.env.EMAIL_API_URL = 'http://127.0.0.1:9';
+  process.env.EMAIL_WORKER = 'off';
+  try {
+    const { email } = loadConfig();
+    assert.strictEqual(email.apiUrl, 'http://127.0.0.1:9');
+    assert.strictEqual(email.worker, false);
+    process.env.EMAIL_TIMEOUT_MS = '0';
+    assert.throws(() => loadConfig(), /EMAIL_TIMEOUT_MS/);
+  } finally {
+    delete process.env.EMAIL_API_URL;
+    delete process.env.EMAIL_WORKER;
+    delete process.env.EMAIL_TIMEOUT_MS;
+  }
+});

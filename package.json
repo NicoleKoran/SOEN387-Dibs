@@ -11,6 +11,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "worker": "node src/worker.js",
+    "email:fake": "node scripts/fake-email-api.js",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
     "lint": "eslint . && redocly lint openapi/dibs.yaml",
     "format": "prettier --write .",
