@@ -610,6 +610,14 @@ components:
         overdue:
           type: boolean
           description: True when the loan is checked out past its due time.
+        emailStatus:
+          type: [string, 'null']
+          enum: [pending, sending, sent, failed, null]
+          description: >
+            Where the pickup-code email is. `pending`: waiting for its first try or a retry.
+            `sending`: a worker is calling the email provider. `sent`: the provider accepted it.
+            `failed`: the provider refused it, or every retry failed. The loan itself is never
+            undone by an email failure. Null for loans made before emails existed.
 
     LoanList:
       type: object

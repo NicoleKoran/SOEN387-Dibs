@@ -8,6 +8,7 @@ const { createLoanRepo } = require('./data/loans');
 const { createItemService } = require('./services/items');
 const { createLoanService } = require('./services/loans');
 const { createApp } = require('./app');
+const { buildEmailWorker } = require('./workers/build-email-worker');
 
 async function main() {
   const config = loadConfig();
@@ -31,8 +32,14 @@ async function main() {
     console.log(`Dibs listening on port ${config.port} (${config.env})`);
   });
 
+  // The email worker runs in the background of this process unless EMAIL_WORKER=off
+  // (then run `npm run worker` separately). Claims never wait for it.
+  const emailWorker = config.email.worker ? buildEmailWorker(pool, config.email) : null;
+  if (emailWorker) emailWorker.start();
+
   const shutdown = async () => {
     server.close();
+    if (emailWorker) await emailWorker.stop();
     await pool.end();
     process.exit(0);
   };

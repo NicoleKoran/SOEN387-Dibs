@@ -37,7 +37,7 @@ Node.js + Express · PostgreSQL · Docker Compose · OpenAPI 3.1 (Swagger UI, ex
 | `src/routes/`   | Interface   | Express routers. They translate HTTP to service calls and back, nothing else. |
 | `src/services/` | Domain      | Business rules: eligibility, loan limits, the loan state machine.             |
 | `src/data/`     | Data source | All SQL. Nothing outside this folder talks to PostgreSQL.                     |
-| `src/workers/`  | Background  | Email outbox worker and hold expiry (later phases).                           |
+| `src/workers/`  | Background  | Email outbox worker (sends pickup codes); hold expiry comes later.            |
 | `migrations/`   | Data        | Ordered schema migrations.                                                    |
 | `openapi/`      | Contract    | The published OpenAPI 3.1 description.                                        |
 
@@ -76,6 +76,36 @@ and returns through the same public API, and logs every request and response on 
 
 Demo accounts after seeding: `ana@dibs.test`, `ben@dibs.test`, `cleo@dibs.test` (residents),
 `sam@dibs.test` (staff), `maria@dibs.test` (manager).
+
+## Pickup-code email
+
+A claim saves the loan and an `email_outbox` row in one transaction and answers right away. A
+background worker (inside the API process by default, or `npm run worker` on its own) sends the
+email through [Resend](https://resend.com):
+
+- `Idempotency-Key` is the loan id, so a retry after a lost answer never sends a second email.
+- Each call gives up after 5 s. Timeouts, network errors, `5xx` and `429` are retried up to 5 tries,
+  waiting about 2, 4, 8, 16 s (doubling, with random jitter). Other `4xx` answers are not retried.
+- After the last try the row is `failed`; the loan stays `held` (the front-desk flag is #23).
+- Every loan response has `emailStatus`: `pending`, `sending`, `sent` or `failed`.
+
+Without `RESEND_API_KEY` the worker prints each email to the console instead of sending it.
+
+**Demo it working and failing.** Run the fake email API, point the service at it, then switch its
+mode while you claim items:
+
+```bash
+npm run email:fake                                          # terminal 1
+EMAIL_API_URL=http://localhost:4010 RESEND_API_KEY=fake npm run dev   # terminal 2
+curl -X POST localhost:4010/mode/down     # 503s: watch 5 tries with backoff, then failed
+curl -X POST localhost:4010/mode/hang     # no answer: each try stops at 5 s
+curl -X POST localhost:4010/mode/lost     # answer lost: the retry is recognised, one email only
+curl -X POST localhost:4010/mode/reject   # 422: failed at once, no retry
+curl -X POST localhost:4010/mode/ok       # back to normal
+```
+
+For a real email, set `RESEND_API_KEY` and `EMAIL_REDIRECT_TO` to your Resend account's address.
+To fail against real config, set `EMAIL_API_URL=http://127.0.0.1:9` (nothing listens there).
 
 Integration tests need a throwaway database: `TEST_DATABASE_URL=postgres://... npm test`. They wipe it.
 

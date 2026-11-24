@@ -372,6 +372,14 @@ function renderMine() {
   );
 }
 
+// What the resident sees about the pickup-code email (emailStatus on the loan).
+const EMAIL_NOTES = {
+  pending: 'Email: on its way',
+  sending: 'Email: on its way',
+  sent: 'Email: sent',
+  failed: 'Email: could not be delivered. Use the code shown here.',
+};
+
 function myLoanCard(loan) {
   if (loan.status === 'held') {
     const left = minutesLeft(loan.pickupDeadline);
@@ -393,6 +401,9 @@ function myLoanCard(loan) {
         el('h3', { text: loan.itemName || 'Item' }),
         el('span', { class: 'badge held', text: STATUS_NAMES.held }),
         el('div', { class: 'when', text: when }),
+        EMAIL_NOTES[loan.emailStatus]
+          ? el('div', { class: 'when muted', text: EMAIL_NOTES[loan.emailStatus] })
+          : null,
       ]),
       code,
     ]);

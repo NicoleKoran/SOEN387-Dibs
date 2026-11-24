@@ -24,6 +24,7 @@ function toJson(loan, user) {
     dueAt: iso(loan.dueAt),
     returnedAt: iso(loan.returnedAt),
     overdue: Boolean(loan.overdue),
+    emailStatus: loan.emailStatus || null,
   };
   const code = pickupCodeFor(user, loan);
   if (code) json.pickupCode = code;

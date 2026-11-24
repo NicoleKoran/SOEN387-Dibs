@@ -4,10 +4,12 @@ const SELECT_LOANS = `
          l.building_id,
          l.status, l.pickup_code, l.created_at, l.pickup_deadline, l.picked_up_at,
          l.due_at, l.returned_at, t.loan_hours,
-         (l.status = 'checked_out' AND l.due_at IS NOT NULL AND l.due_at < now()) AS overdue
+         (l.status = 'checked_out' AND l.due_at IS NOT NULL AND l.due_at < now()) AS overdue,
+         e.status AS email_status
     FROM loans l
     JOIN item_types t ON t.id = l.item_type_id
-    JOIN users u ON u.id = l.borrower_id`;
+    JOIN users u ON u.id = l.borrower_id
+    LEFT JOIN email_outbox e ON e.loan_id = l.id`;
 
 function toLoan(row) {
   return {
@@ -26,6 +28,7 @@ function toLoan(row) {
     returnedAt: row.returned_at,
     loanHours: row.loan_hours,
     overdue: row.overdue === true,
+    emailStatus: row.email_status || null,
   };
 }
 
@@ -70,7 +73,8 @@ function createLoanRepo(pool) {
     },
 
     /**
-     * Decrements stock and inserts a held loan in one transaction.
+     * Decrements stock, inserts a held loan and queues its pickup-code email, in one
+     * transaction.
      * Returns { error: 'loan-limit' | 'none-available' } when the row changed
      * between the service check and this statement.
      *
@@ -130,6 +134,12 @@ function createLoanRepo(pool) {
            VALUES ($1, $2, $3, $4, $5)
            RETURNING id`,
           [itemTypeId, borrowerId, buildingId, pickupCode, pickupDeadline],
+        );
+        // The pickup-code email, queued in the same transaction: no loan without its email,
+        // and no email for a claim that rolled back.
+        await client.query(
+          'INSERT INTO email_outbox (loan_id, idempotency_key) VALUES ($1::uuid, $1::text)',
+          [inserted.rows[0].id],
         );
         if (idempotencyKey) {
           await client.query(
