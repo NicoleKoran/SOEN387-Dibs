@@ -7,8 +7,13 @@
 //
 // Claims: a role must be eligible for the item type, and a person may hold at
 // most maxActiveLoans held or checked-out loans. Returned, expired, and
-// cancelled loans do not count. The stock decrement and the cap re-check run
-// in one transaction in the repository.
+// cancelled loans do not count. A checked-out loan past its due time is overdue
+// and blocks that person's new claims. The stock decrement, the cap and the
+// overdue re-check run in one transaction in the repository.
+//
+// Holds: a claim that is not picked up by pickup_deadline is expired by the
+// background worker. Expiry and pickup both update the loan only while it is
+// still `held`, so exactly one of them wins and the unit is returned only then.
 //
 // Retries: a claim may carry an idempotency key. The first claim with a key
 // stores it next to the loan, in the same transaction. A later claim by the same
@@ -39,6 +44,15 @@ function loanLimit(max) {
 
 function noneAvailable() {
   return new DomainError(409, 'none-available', 'No unit available', 'No unit is free right now.');
+}
+
+function overdue() {
+  return new DomainError(
+    409,
+    'overdue',
+    'Overdue loan',
+    'Return your overdue item before claiming another.',
+  );
 }
 
 function keyReused() {
@@ -112,6 +126,12 @@ function createLoanService({
     if (!item || item.buildingId !== user.buildingId) throw notFound('No such item type.');
     if (!item.eligibleRoles.includes(user.role)) throw notEligible();
 
+    if (await loans.hasOverdue(user.id)) {
+      const earlier = idempotencyKey && (await replay(user, idempotencyKey, requestHash));
+      if (earlier) return earlier;
+      throw overdue();
+    }
+
     const active = await loans.countActive(user.id);
     if (active >= maxActiveLoans) {
       // A twin request with this key may have committed since the first lookup;
@@ -136,7 +156,22 @@ function createLoanService({
       return replay(user, idempotencyKey, requestHash, result.existing);
     if (!result || result.error === 'none-available') throw noneAvailable();
     if (result.error === 'loan-limit') throw loanLimit(maxActiveLoans);
+    if (result.error === 'overdue') throw overdue();
     return { loan: result.loan, replayed: false };
+  }
+
+  /**
+   * Releases every hold whose pickup window has closed. Each loan is expired
+   * only if it is still held, so a pickup that won the race is left alone.
+   * Returns how many holds were actually released.
+   */
+  async function releaseExpiredHolds(asOf = now()) {
+    const ids = await loans.listDueHolds(asOf);
+    let released = 0;
+    for (const id of ids) {
+      if (await loans.expireHeld(id)) released += 1;
+    }
+    return released;
   }
 
   async function requireVisible(user, loanId) {
@@ -215,7 +250,7 @@ function createLoanService({
     return updated;
   }
 
-  return { claim, listLoans, getLoan, pickup, returnLoan };
+  return { claim, listLoans, getLoan, pickup, returnLoan, releaseExpiredHolds };
 }
 
 module.exports = { createLoanService, pickupCodeFor };

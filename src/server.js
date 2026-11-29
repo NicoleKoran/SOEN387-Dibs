@@ -9,6 +9,7 @@ const { createItemService } = require('./services/items');
 const { createLoanService } = require('./services/loans');
 const { createApp } = require('./app');
 const { buildEmailWorker } = require('./workers/build-email-worker');
+const { createExpiryWorker } = require('./workers/expiry-worker');
 
 async function main() {
   const config = loadConfig();
@@ -37,9 +38,15 @@ async function main() {
   const emailWorker = config.email.worker ? buildEmailWorker(pool, config.email) : null;
   if (emailWorker) emailWorker.start();
 
+  // Holds that nobody picks up go back to the pool. Safe to run beside the email
+  // worker, and beside a second copy started with `npm run worker`.
+  const expiryWorker = createExpiryWorker({ loans, pollMs: config.expiryPollMs });
+  expiryWorker.start();
+
   const shutdown = async () => {
     server.close();
     if (emailWorker) await emailWorker.stop();
+    await expiryWorker.stop();
     await pool.end();
     process.exit(0);
   };

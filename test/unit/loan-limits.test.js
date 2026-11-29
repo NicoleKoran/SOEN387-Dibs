@@ -62,6 +62,9 @@ function fakeClaims(seed = []) {
           (loan.status === 'held' || loan.status === 'checked_out'),
       ).length;
     },
+    async hasOverdue() {
+      return false;
+    },
     async createHeld(input) {
       if (this.failStock) return { error: 'none-available' };
       const loan = {

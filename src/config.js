@@ -68,6 +68,7 @@ function loadConfig() {
     tokenTtlSeconds: Number(process.env.TOKEN_TTL_SECONDS || 3600),
     maxActiveLoans: maxActiveLoans(),
     email: email(),
+    expiryPollMs: positiveInt('EXPIRY_POLL_MS', 5000),
   };
 }
 
