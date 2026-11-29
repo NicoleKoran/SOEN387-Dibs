@@ -26,6 +26,7 @@ function toJson(loan, user) {
     overdue: Boolean(loan.overdue),
     emailStatus: loan.emailStatus || null,
   };
+  if (loan.condition) json.condition = loan.condition;
   const code = pickupCodeFor(user, loan);
   if (code) json.pickupCode = code;
   return json;
@@ -82,7 +83,8 @@ function loansRouter({ loans }) {
 
   router.post('/loans/:loanId/return', async (req, res, next) => {
     try {
-      res.json(toJson(await loans.returnLoan(req.user, req.params.loanId), req.user));
+      const condition = req.body && req.body.condition;
+      res.json(toJson(await loans.returnLoan(req.user, req.params.loanId, condition), req.user));
     } catch (err) {
       next(err);
     }

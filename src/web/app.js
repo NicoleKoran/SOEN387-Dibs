@@ -557,11 +557,19 @@ function heldCard(loan) {
 }
 
 function outCard(loan) {
+  const condition = el('select', { 'aria-label': `Condition of ${loan.itemName || 'item'}` }, [
+    el('option', { value: '', text: 'Condition' }),
+    el('option', { value: 'good', text: 'Good' }),
+    el('option', { value: 'worn', text: 'Worn' }),
+    el('option', { value: 'damaged', text: 'Damaged' }),
+  ]);
   const button = el('button', { type: 'button', class: 'ghost', text: 'Mark returned' });
   button.addEventListener('click', async () => {
     button.disabled = true;
     try {
-      await api('POST', `/loans/${loan.id}/return`);
+      // No selection sends no body, which is what a 1.0 client does.
+      const body = condition.value ? { condition: condition.value } : undefined;
+      await api('POST', `/loans/${loan.id}/return`, body ? { body } : {});
       toast(`${loan.itemName} is back and available again.`);
       loadDesk();
     } catch (err) {
@@ -579,7 +587,7 @@ function outCard(loan) {
         document.createTextNode(` Due ${dateTime(loan.dueAt)}`),
       ]),
     ]),
-    button,
+    el('div', { class: 'handover' }, [condition, button]),
   ]);
 }
 

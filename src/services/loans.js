@@ -250,9 +250,17 @@ function createLoanService({
     return updated;
   }
 
-  async function returnLoan(user, loanId) {
+  async function returnLoan(user, loanId, condition) {
     const loan = await requireVisible(user, loanId);
     assertStaff(user);
+    if (condition != null && !['good', 'worn', 'damaged'].includes(condition)) {
+      throw new DomainError(
+        422,
+        'bad-condition',
+        'Unprocessable content',
+        'Condition must be good, worn or damaged.',
+      );
+    }
     if (loan.status !== 'checked_out') {
       throw new DomainError(
         409,
@@ -261,7 +269,7 @@ function createLoanService({
         'Only a checked-out loan can be returned.',
       );
     }
-    const updated = await loans.markReturned(loanId);
+    const updated = await loans.markReturned(loanId, condition || null);
     if (!updated) {
       throw new DomainError(
         409,

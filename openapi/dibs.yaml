@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Dibs API
-  version: 1.0.0
+  version: 1.1.0
   summary: Shared-equipment lending for residential buildings.
   description: |
     Dibs lets a building lend its shared equipment (sports gear, board games, tools) to residents and
@@ -639,7 +639,13 @@ components:
     ReturnRequest:
       type: object
       additionalProperties: false
-      properties: {}
+      description: >
+        Optional since 1.1.0. Clients that send no body (the 1.0 shape) still return the item.
+      properties:
+        condition:
+          type: string
+          enum: [good, worn, damaged]
+          description: How the item came back. Omit it when nobody checked.
 
     Loan:
       type: object
@@ -686,6 +692,12 @@ components:
         overdue:
           type: boolean
           description: True when the loan is checked out past its due time.
+        condition:
+          type: string
+          enum: [good, worn, damaged]
+          description: >
+            Present only after a return that included `condition` (contract 1.1.0). Absent when
+            the item is not back yet, or when the client sent no body.
         emailStatus:
           type: [string, 'null']
           enum: [pending, sending, sent, failed, skipped, null]
