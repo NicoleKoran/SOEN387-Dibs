@@ -120,8 +120,10 @@ test(
       from: 'Dibs <noreply@dibs.test>',
       timeoutMs: 300,
     });
-    const worker = createEmailWorker({ outbox, mailer, maxAttempts: 1, log: () => {} });
-    assert.deepStrictEqual(await worker.runOnce(), ['failed']);
+  const worker = createEmailWorker({ outbox, mailer, maxAttempts: 1, log: () => {} });
+  // Other tests leave pending emails behind. Drop those so this pass only sees this loan.
+  await pool.query('DELETE FROM email_outbox WHERE loan_id <> $1', [loan.id]);
+  assert.deepStrictEqual(await worker.runOnce(), ['failed']);
 
     const notices = await request(app).get('/desk/notices').set(bearer(sam));
     assert.strictEqual(notices.status, 200);
