@@ -72,6 +72,14 @@ function loansRouter({ loans }) {
     }
   });
 
+  router.post('/loans/:loanId/cancel', async (req, res, next) => {
+    try {
+      res.json(toJson(await loans.cancel(req.user, req.params.loanId), req.user));
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.post('/loans/:loanId/return', async (req, res, next) => {
     try {
       res.json(toJson(await loans.returnLoan(req.user, req.params.loanId), req.user));

@@ -30,8 +30,16 @@ function fakeOutbox() {
       job.attempts += 1;
       return [{ ...job }];
     },
+    async loanIsHeld() {
+      return job.loanStatus !== 'cancelled';
+    },
     async markSent(_id, providerId) {
+      if (job.status === 'skipped') return false;
       Object.assign(job, { status: 'sent', providerId });
+      return true;
+    },
+    async markSkipped() {
+      Object.assign(job, { status: 'skipped' });
     },
     async markRetry(_id, delayMs, error) {
       Object.assign(job, { status: 'pending', lastError: error });
@@ -108,6 +116,15 @@ test('after the last try the job is failed, never more than maxAttempts calls', 
   assert.strictEqual(mailer.calls.length, 5);
   assert.strictEqual(outbox.job.status, 'failed');
   assert.match(outbox.job.lastError, /503/);
+});
+
+test('a hold that was cancelled is not emailed', async () => {
+  const outbox = fakeOutbox();
+  outbox.job.loanStatus = 'cancelled';
+  const mailer = scriptedMailer([{ id: 'msg_no' }]);
+  assert.deepStrictEqual(await drain(worker(outbox, mailer)), ['skipped']);
+  assert.strictEqual(mailer.calls.length, 0);
+  assert.strictEqual(outbox.job.status, 'skipped');
 });
 
 test('a 4xx is not retried', async () => {

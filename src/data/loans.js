@@ -279,6 +279,46 @@ function createLoanRepo(pool) {
       return findById(id);
     },
 
+    /**
+     * held → cancelled and the unit goes back, in one transaction.
+     * An email that has not gone out is marked skipped in the same transaction,
+     * so the worker will not send a code for a hold that no longer exists.
+     * Returns null when the loan was no longer held.
+     */
+    async cancelHeld(id) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const updated = await client.query(
+          `UPDATE loans
+              SET status = 'cancelled'
+            WHERE id = $1 AND status = 'held'
+            RETURNING item_type_id`,
+          [id],
+        );
+        if (updated.rowCount === 0) {
+          await client.query('ROLLBACK');
+          return null;
+        }
+        await client.query('UPDATE item_types SET available = available + 1 WHERE id = $1', [
+          updated.rows[0].item_type_id,
+        ]);
+        await client.query(
+          `UPDATE email_outbox
+              SET status = 'skipped', locked_until = NULL
+            WHERE loan_id = $1 AND status IN ('pending', 'sending')`,
+          [id],
+        );
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+      return findById(id);
+    },
+
     /** checked_out → returned and the unit goes back to the pool, in one transaction. */
     async markReturned(id) {
       const client = await pool.connect();
