@@ -30,6 +30,8 @@ tags:
     description: Item types a building lends out, with live availability.
   - name: loans
     description: Claiming, picking up and returning items.
+  - name: desk
+    description: Front-desk follow-up when a pickup email never arrives.
   - name: health
     description: Liveness and readiness checks for operators.
 security:
@@ -279,6 +281,53 @@ paths:
                 $ref: '#/components/schemas/Loan'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /desk/notices:
+    get:
+      tags: [desk]
+      summary: Loans whose pickup email failed (staff, own building)
+      description: >
+        After the last email try fails, the loan stays held and is listed here with its pickup
+        code so staff can tell the resident in person. This is the only response that gives the
+        code to staff.
+      operationId: listDeskNotices
+      responses:
+        '200':
+          description: Held loans in the caller's building waiting on a human hand-off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeskNoticeList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /desk/notices/{loanId}/resend:
+    parameters:
+      - $ref: '#/components/parameters/LoanId'
+    post:
+      tags: [desk]
+      summary: Queue the pickup email again (staff, own building)
+      description: >
+        Clears the desk flag and puts the failed outbox row back to `pending`. A second call,
+        or a loan that is no longer held, returns 409.
+      operationId: resendDeskNotice
+      responses:
+        '200':
+          description: The email is waiting for the worker again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeskResend'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -627,3 +676,45 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Loan'
+
+    DeskNotice:
+      type: object
+      required: [loanId, itemName, borrowerName, pickupCode, pickupDeadline, createdAt]
+      properties:
+        loanId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        borrowerName:
+          type: string
+        pickupCode:
+          type: string
+          pattern: '^[0-9]{6}$'
+          description: Shown to staff only on this notice, so they can read it out in person.
+        pickupDeadline:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    DeskNoticeList:
+      type: object
+      required: [notices]
+      properties:
+        notices:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeskNotice'
+
+    DeskResend:
+      type: object
+      required: [loanId, emailStatus]
+      properties:
+        loanId:
+          type: string
+          format: uuid
+        emailStatus:
+          type: string
+          enum: [pending]

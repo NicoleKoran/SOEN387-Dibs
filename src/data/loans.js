@@ -3,7 +3,7 @@ const SELECT_LOANS = `
   SELECT l.id, l.item_type_id, t.name AS item_name, l.borrower_id, u.name AS borrower_name,
          l.building_id,
          l.status, l.pickup_code, l.created_at, l.pickup_deadline, l.picked_up_at,
-         l.due_at, l.returned_at, t.loan_hours,
+         l.due_at, l.returned_at, t.loan_hours, l.desk_notice,
          (l.status = 'checked_out' AND l.due_at IS NOT NULL AND l.due_at < now()) AS overdue,
          e.status AS email_status
     FROM loans l
@@ -27,6 +27,7 @@ function toLoan(row) {
     dueAt: row.due_at,
     returnedAt: row.returned_at,
     loanHours: row.loan_hours,
+    deskNotice: row.desk_notice === true,
     overdue: row.overdue === true,
     emailStatus: row.email_status || null,
   };
@@ -208,6 +209,28 @@ function createLoanRepo(pool) {
 
     listForBuilding(buildingId, status) {
       return list('l.building_id = $1', [buildingId], status);
+    },
+
+    /** Held loans in this building whose pickup email was given up on. Includes the code. */
+    async listDeskNotices(buildingId) {
+      const { rows } = await pool.query(
+        `SELECT l.id AS loan_id, t.name AS item_name, u.name AS borrower_name,
+                l.pickup_code, l.pickup_deadline, l.created_at
+           FROM loans l
+           JOIN item_types t ON t.id = l.item_type_id
+           JOIN users u ON u.id = l.borrower_id
+          WHERE l.building_id = $1 AND l.desk_notice AND l.status = 'held'
+          ORDER BY l.created_at`,
+        [buildingId],
+      );
+      return rows.map((row) => ({
+        loanId: row.loan_id,
+        itemName: row.item_name,
+        borrowerName: row.borrower_name,
+        pickupCode: row.pickup_code,
+        pickupDeadline: row.pickup_deadline,
+        createdAt: row.created_at,
+      }));
     },
 
     /** held → checked_out, only if the row is still held. Returns null if someone else won. */

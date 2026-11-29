@@ -77,14 +77,74 @@ function createEmailOutboxRepo(pool) {
       );
     },
 
-    /** Gives up on a job. Issue #23 also flags the loan for the front desk here. */
+    /**
+     * Gives up on a job and flags the loan for the front desk, in one transaction.
+     * The loan stays held; staff read the pickup code from the notice list.
+     */
     async markFailed(id, error) {
-      await pool.query(
-        `UPDATE email_outbox
-            SET status = 'failed', locked_until = NULL, last_error = $2
-          WHERE id = $1`,
-        [id, error],
-      );
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const updated = await client.query(
+          `UPDATE email_outbox
+              SET status = 'failed', locked_until = NULL, last_error = $2
+            WHERE id = $1
+            RETURNING loan_id`,
+          [id, error],
+        );
+        if (updated.rowCount === 1) {
+          await client.query('UPDATE loans SET desk_notice = true WHERE id = $1', [
+            updated.rows[0].loan_id,
+          ]);
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    /**
+     * Puts a failed email back on the queue and clears the desk flag.
+     * Only a held loan whose email is `failed` matches, so a second click
+     * after the first one already queued does nothing.
+     * Returns false when there was nothing to re-queue.
+     */
+    async requeue(loanId) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const updated = await client.query(
+          `UPDATE email_outbox o
+              SET status = 'pending',
+                  attempts = 0,
+                  next_attempt_at = now(),
+                  locked_until = NULL,
+                  last_error = NULL
+             FROM loans l
+            WHERE o.loan_id = $1
+              AND l.id = o.loan_id
+              AND o.status = 'failed'
+              AND l.status = 'held'
+              AND l.desk_notice
+            RETURNING o.id`,
+          [loanId],
+        );
+        if (updated.rowCount === 0) {
+          await client.query('ROLLBACK');
+          return false;
+        }
+        await client.query('UPDATE loans SET desk_notice = false WHERE id = $1', [loanId]);
+        await client.query('COMMIT');
+        return true;
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
     },
 
     async findByLoan(loanId) {

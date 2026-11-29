@@ -86,7 +86,7 @@ email through [Resend](https://resend.com):
 - `Idempotency-Key` is the loan id, so a retry after a lost answer never sends a second email.
 - Each call gives up after 5 s. Timeouts, network errors, `5xx` and `429` are retried up to 5 tries,
   waiting about 2, 4, 8, 16 s (doubling, with random jitter). Other `4xx` answers are not retried.
-- After the last try the row is `failed`; the loan stays `held` (the front-desk flag is #23).
+- After the last try the row is `failed`, the loan stays `held`, and `desk_notice` is set. Staff list those loans, with the pickup code, at `GET /desk/notices`, and `POST /desk/notices/{loanId}/resend` queues the email again.
 - Every loan response has `emailStatus`: `pending`, `sending`, `sent` or `failed`.
 
 Without `RESEND_API_KEY` the worker prints each email to the console instead of sending it.

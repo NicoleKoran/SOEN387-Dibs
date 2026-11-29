@@ -19,6 +19,7 @@ const state = {
   items: [],
   loans: [],
   deskLoans: [],
+  notices: [],
   allLoans: [],
 };
 
@@ -433,11 +434,13 @@ function borrower(loan) {
 
 async function loadDesk() {
   try {
-    const [held, out] = await Promise.all([
+    const [held, out, notices] = await Promise.all([
       api('GET', '/loans?mine=false&status=held'),
       api('GET', '/loans?mine=false&status=checked_out'),
+      api('GET', '/desk/notices'),
     ]);
     state.deskLoans = { held: held.loans, out: out.loans };
+    state.notices = notices.notices;
     renderDesk();
   } catch (err) {
     if (state.token) toast(message(err), true);
@@ -446,6 +449,11 @@ async function loadDesk() {
 
 function renderDesk() {
   const { held, out } = state.deskLoans;
+  const notices = state.notices;
+  $('notice-count').textContent = String(notices.length);
+  $('desk-notices').replaceChildren(
+    ...(notices.length ? notices.map(noticeCard) : [empty('Every pickup email has gone out.')]),
+  );
   $('held-count').textContent = String(held.length);
   $('out-count').textContent = String(out.length);
   $('desk-held').replaceChildren(
@@ -458,6 +466,33 @@ function renderDesk() {
   $('desk-out').replaceChildren(
     ...(sorted.length ? sorted.map(outCard) : [empty('Nothing is checked out.')]),
   );
+}
+
+function noticeCard(notice) {
+  const button = el('button', { type: 'button', class: 'ghost', text: 'Send email again' });
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      await api('POST', `/desk/notices/${notice.loanId}/resend`);
+      toast(`Queued another email for ${borrower(notice)}.`);
+      loadDesk();
+    } catch (err) {
+      toast(message(err), true);
+      button.disabled = false;
+    }
+  });
+  return el('article', { class: 'card loan' }, [
+    el('div', {}, [
+      el('h3', { text: notice.itemName || 'Item' }),
+      el('div', { text: notice.borrowerName }),
+      el('div', { class: 'when', text: 'The pickup email never arrived. Read them this code.' }),
+    ]),
+    el('div', { class: 'code' }, [
+      el('div', { class: 'label', text: 'Pickup code' }),
+      el('div', { class: 'digits', text: notice.pickupCode }),
+    ]),
+    button,
+  ]);
 }
 
 function heldCard(loan) {
