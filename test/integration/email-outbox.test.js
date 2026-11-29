@@ -95,13 +95,15 @@ const getLoan = (id) =>
 const quiet = () => {};
 
 test('a claim queues exactly one email, keyed by the loan id', opts, async () => {
-  const res = await claim();
+  const res = await claim().set('X-Request-Id', 'trace-1234-abcd');
   assert.strictEqual(res.status, 201);
   assert.strictEqual(res.body.emailStatus, 'pending');
   const row = await outbox.findByLoan(res.body.id);
   assert.strictEqual(row.status, 'pending');
   assert.strictEqual(row.idempotency_key, res.body.id);
   assert.strictEqual(row.attempts, 0);
+  assert.strictEqual(row.request_id, 'trace-1234-abcd');
+  assert.strictEqual(res.headers['x-request-id'], 'trace-1234-abcd');
 });
 
 test('a refused claim queues no email', opts, async () => {

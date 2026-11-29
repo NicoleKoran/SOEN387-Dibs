@@ -57,6 +57,11 @@ function backoffMs(attempt, { baseMs, maxMs, random = Math.random }) {
   return Math.round(ceiling / 2 + random() * (ceiling / 2));
 }
 
+function write(log, fields, message) {
+  if (log && typeof log.info === 'function') log.info(fields, message);
+  else if (typeof log === 'function') log(message);
+}
+
 function createEmailWorker({
   outbox,
   mailer,
@@ -77,9 +82,10 @@ function createEmailWorker({
 
   async function deliver(job) {
     // A cancel that won before this try must not send a code for a dead hold.
+    const fields = { requestId: job.requestId || undefined, loanId: job.loanId };
     if (outbox.loanIsHeld && !(await outbox.loanIsHeld(job.loanId))) {
       if (outbox.markSkipped) await outbox.markSkipped(job.id);
-      log(`[email] loan=${job.loanId} skipped; the hold is no longer waiting for pickup`);
+      write(log, fields, 'pickup email skipped; the hold is no longer waiting for pickup');
       return 'skipped';
     }
     const email = composeEmail(job, { timeZone });
@@ -88,10 +94,10 @@ function createEmailWorker({
       const { id } = await mailer.send({ ...email, to, idempotencyKey: job.idempotencyKey });
       const saved = await outbox.markSent(job.id, id);
       if (saved === false) {
-        log(`[email] loan=${job.loanId} skipped; the hold was cancelled during the send`);
+        write(log, fields, 'pickup email skipped; the hold was cancelled during the send');
         return 'skipped';
       }
-      log(`[email] loan=${job.loanId} sent on try ${job.attempts} via ${mailer.name}`);
+      write(log, { ...fields, attempt: job.attempts }, 'pickup email sent');
       return 'sent';
     } catch (err) {
       const reason = err.message || String(err);
@@ -99,14 +105,15 @@ function createEmailWorker({
       if (!retryable || job.attempts >= maxAttempts) {
         await outbox.markFailed(job.id, reason);
         const why = retryable ? `gave up after ${job.attempts} tries` : 'not retryable';
-        log(`[email] loan=${job.loanId} FAILED (${why}): ${reason}`);
+        write(log, { ...fields, err: reason }, `pickup email failed (${why})`);
         return 'failed';
       }
       const wait = backoffMs(job.attempts, { baseMs: baseDelayMs, maxMs: maxDelayMs, random });
       await outbox.markRetry(job.id, wait, reason);
-      log(
-        `[email] loan=${job.loanId} try ${job.attempts}/${maxAttempts} failed: ${reason}; ` +
-          `next try in ${(wait / 1000).toFixed(1)} s`,
+      write(
+        log,
+        { ...fields, attempt: job.attempts, waitMs: wait },
+        `pickup email failed; next try in ${(wait / 1000).toFixed(1)} s`,
       );
       return 'retry';
     }
@@ -121,7 +128,9 @@ function createEmailWorker({
   function schedule() {
     if (stopped) return;
     timer = setTimeout(async () => {
-      running = runOnce().catch((err) => log(`[email] worker pass failed: ${err.message}`));
+      running = runOnce().catch((err) =>
+        write(log, { err: err.message }, 'email worker pass failed'),
+      );
       await running;
       running = null;
       schedule();
@@ -133,7 +142,7 @@ function createEmailWorker({
     start() {
       if (!stopped) return;
       stopped = false;
-      log(`[email] worker started (provider: ${mailer.name})`);
+      write(log, { provider: mailer.name }, 'email worker started');
       schedule();
     },
     /** Stops polling and waits for the pass in progress, if any. */

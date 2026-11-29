@@ -52,6 +52,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
 
+  /readyz:
+    get:
+      tags: [health]
+      summary: Readiness check
+      description: The process can reach its database. A 503 means it should not take traffic yet.
+      operationId: getReady
+      security: []
+      responses:
+        '200':
+          description: The database answered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: The database did not answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadyFailure'
+
   /auth/token:
     post:
       tags: [auth]
@@ -484,6 +505,14 @@ components:
         status:
           type: string
           enum: [ok]
+
+    ReadyFailure:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [not-ready]
 
     Problem:
       type: object

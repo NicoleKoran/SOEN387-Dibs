@@ -120,6 +120,7 @@ function createLoanRepo(pool) {
       maxActiveLoans,
       idempotencyKey,
       requestHash,
+      requestId,
     }) {
       const client = await pool.connect();
       try {
@@ -181,8 +182,9 @@ function createLoanRepo(pool) {
         // The pickup-code email, queued in the same transaction: no loan without its email,
         // and no email for a claim that rolled back.
         await client.query(
-          'INSERT INTO email_outbox (loan_id, idempotency_key) VALUES ($1::uuid, $1::text)',
-          [inserted.rows[0].id],
+          `INSERT INTO email_outbox (loan_id, idempotency_key, request_id)
+           VALUES ($1::uuid, $1::text, $2)`,
+          [inserted.rows[0].id, requestId || null],
         );
         if (idempotencyKey) {
           await client.query(

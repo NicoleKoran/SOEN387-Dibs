@@ -9,6 +9,7 @@ const { loansRouter } = require('./routes/loans');
 const { deskRouter } = require('./routes/desk');
 const { errorHandler, notFoundHandler } = require('./routes/errors');
 const { requestId } = require('./routes/request-id');
+const { requestLog } = require('./routes/request-log');
 const { demoRouter } = require('./routes/demo');
 const { webRouter } = require('./routes/web');
 const { loadSpec, contractDocsRouter, contractValidator } = require('./contract');
@@ -26,6 +27,7 @@ function createApp(services) {
 
   app.disable('x-powered-by');
   app.use(requestId());
+  if (services.log) app.use(requestLog(services.log));
   app.use(express.json({ limit: '100kb' }));
 
   // Public, outside the contract validator.
@@ -37,7 +39,7 @@ function createApp(services) {
   app.use(contractValidator(spec));
 
   // Public routes.
-  app.use(healthRouter());
+  app.use(healthRouter({ ping: services.ping }));
   app.use(authRouter(services));
 
   // Everything after this needs a valid token.

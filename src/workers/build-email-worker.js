@@ -6,6 +6,9 @@ const { createResendClient, createConsoleMailer } = require('../data/resend');
 const { createEmailWorker } = require('./email-worker');
 
 function buildEmailWorker(pool, email, log = console.log) {
+  // The console mailer and these startup lines take a function. A pino logger is an object,
+  // so wrap it. The worker itself gets the logger and writes JSON with the request id.
+  const line = typeof log === 'function' ? log : (message) => log.info(message);
   const mailer = email.apiKey
     ? createResendClient({
         apiUrl: email.apiUrl,
@@ -13,9 +16,9 @@ function buildEmailWorker(pool, email, log = console.log) {
         from: email.from,
         timeoutMs: email.timeoutMs,
       })
-    : createConsoleMailer(log);
-  if (email.apiKey) log(`[email] sending through ${email.apiUrl}`);
-  if (email.redirectTo) log(`[email] every email goes to ${email.redirectTo} (EMAIL_REDIRECT_TO)`);
+    : createConsoleMailer(line);
+  if (email.apiKey) line(`sending pickup email through ${email.apiUrl}`);
+  if (email.redirectTo) line(`every pickup email goes to ${email.redirectTo}`);
   return createEmailWorker({
     outbox: createEmailOutboxRepo(pool),
     mailer,

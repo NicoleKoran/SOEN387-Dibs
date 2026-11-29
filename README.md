@@ -48,7 +48,8 @@ Requirements: Node 22 (see `.nvmrc`) and Docker.
 ```bash
 cp .env.example .env          # then change POSTGRES_PASSWORD
 docker compose up --build     # starts PostgreSQL and the service
-curl localhost:3000/healthz   # {"status":"ok"}
+curl localhost:3000/healthz   # {"status":"ok"}          process is up
+curl localhost:3000/readyz    # {"status":"ok"}          database answered
 ```
 
 To run the service on your machine against the Compose database:
@@ -109,6 +110,8 @@ For a real email, set `RESEND_API_KEY` and `EMAIL_REDIRECT_TO` to your Resend ac
 To fail against real config, set `EMAIL_API_URL=http://127.0.0.1:9` (nothing listens there).
 
 Integration tests need a throwaway database: `TEST_DATABASE_URL=postgres://... npm test`. They wipe it.
+
+Logs are JSON, one object per line (pino). Each request line includes `requestId`, the same value as the `X-Request-Id` response header. That id is stored on the email outbox row, and the worker logs it again when it sends or gives up, so one claim can be followed from the HTTP line into the background job. Set `LOG_LEVEL` (`info` by default) to change how much is written.
 
 Checks: `npm test`, `npm run lint`, `npm run format:check`.
 

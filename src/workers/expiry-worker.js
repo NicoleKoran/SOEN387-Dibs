@@ -6,6 +6,11 @@
 // to that row. Two workers can poll together; the loser of the update returns
 // the unit zero times.
 
+function write(log, fields, message) {
+  if (log && typeof log.info === 'function') log.info(fields, message);
+  else if (typeof log === 'function') log(message);
+}
+
 function createExpiryWorker({ loans, pollMs = 5000, log = console.log }) {
   let timer = null;
   let running = null;
@@ -13,14 +18,14 @@ function createExpiryWorker({ loans, pollMs = 5000, log = console.log }) {
 
   async function runOnce() {
     const released = await loans.releaseExpiredHolds();
-    if (released > 0) log(`[expiry] released ${released} unclaimed hold(s)`);
+    if (released > 0) write(log, { released }, 'released unclaimed holds');
     return released;
   }
 
   function schedule() {
     if (stopped) return;
     timer = setTimeout(async () => {
-      running = runOnce().catch((err) => log(`[expiry] pass failed: ${err.message}`));
+      running = runOnce().catch((err) => write(log, { err: err.message }, 'expiry pass failed'));
       await running;
       running = null;
       schedule();
@@ -32,7 +37,7 @@ function createExpiryWorker({ loans, pollMs = 5000, log = console.log }) {
     start() {
       if (!stopped) return;
       stopped = false;
-      log('[expiry] worker started');
+      write(log, {}, 'expiry worker started');
       schedule();
     },
     /** Stops polling and waits for the pass in progress, if any. */

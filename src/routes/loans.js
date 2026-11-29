@@ -39,7 +39,12 @@ function loansRouter({ loans }) {
   // A replay answers exactly like the first call, plus Idempotent-Replayed: true.
   router.post('/loans', async (req, res, next) => {
     try {
-      const { loan, replayed } = await loans.claim(req.user, req.body, req.get('Idempotency-Key'));
+      const { loan, replayed } = await loans.claim(
+        req.user,
+        req.body,
+        req.get('Idempotency-Key'),
+        req.id,
+      );
       if (replayed) res.set('Idempotent-Replayed', 'true');
       res.status(201).location(`/loans/${loan.id}`).json(toJson(loan, req.user));
     } catch (err) {

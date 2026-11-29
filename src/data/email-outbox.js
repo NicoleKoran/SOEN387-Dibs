@@ -17,6 +17,7 @@ function toJob(row) {
     itemName: row.item_name,
     pickupCode: row.pickup_code,
     pickupDeadline: row.pickup_deadline,
+    requestId: row.request_id || null,
   };
 }
 
@@ -46,7 +47,7 @@ function createEmailOutboxRepo(pool) {
            RETURNING o.*
          )
          SELECT taken.id, taken.loan_id, taken.idempotency_key, taken.attempts,
-                u.email, u.name AS borrower_name, t.name AS item_name,
+                taken.request_id, u.email, u.name AS borrower_name, t.name AS item_name,
                 l.pickup_code, l.pickup_deadline
            FROM taken
            JOIN loans l ON l.id = taken.loan_id
