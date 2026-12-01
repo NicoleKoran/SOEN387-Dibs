@@ -15,7 +15,7 @@ git pull
 npm install
 cp .env.example .env              # only on a fresh clone; then set the passwords and JWT_SECRET
 docker compose up -d db           # PostgreSQL only; the app runs on your machine
-export $(grep -v '^#' .env | xargs)
+set -a; source .env; set +a      # load .env (keeps values with spaces intact)
 npm run migrate
 npm run seed                      # Maple Residence: ana, ben, cleo (residents), sam (staff), maria (manager)
 npm run race                      # warm-up: should print PASS
