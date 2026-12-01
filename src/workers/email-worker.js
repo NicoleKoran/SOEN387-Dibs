@@ -76,11 +76,21 @@ function createEmailWorker({
   let stopped = true;
 
   async function deliver(job) {
+    // A cancel that won before this try must not send a code for a dead hold.
+    if (outbox.loanIsHeld && !(await outbox.loanIsHeld(job.loanId))) {
+      if (outbox.markSkipped) await outbox.markSkipped(job.id);
+      log(`[email] loan=${job.loanId} skipped; the hold is no longer waiting for pickup`);
+      return 'skipped';
+    }
     const email = composeEmail(job, { timeZone });
     const to = redirectTo || job.to;
     try {
       const { id } = await mailer.send({ ...email, to, idempotencyKey: job.idempotencyKey });
-      await outbox.markSent(job.id, id);
+      const saved = await outbox.markSent(job.id, id);
+      if (saved === false) {
+        log(`[email] loan=${job.loanId} skipped; the hold was cancelled during the send`);
+        return 'skipped';
+      }
       log(`[email] loan=${job.loanId} sent on try ${job.attempts} via ${mailer.name}`);
       return 'sent';
     } catch (err) {

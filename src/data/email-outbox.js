@@ -57,13 +57,34 @@ function createEmailOutboxRepo(pool) {
       return rows.map(toJob);
     },
 
+    /** True when the loan is still waiting for pickup. The worker checks this before sending. */
+    async loanIsHeld(loanId) {
+      const { rows } = await pool.query('SELECT status FROM loans WHERE id = $1', [loanId]);
+      return rows[0] ? rows[0].status === 'held' : false;
+    },
+
+    /**
+     * Records a successful send. Only a row still `sending` matches, so a cancel
+     * that already skipped the job is not overwritten.
+     * Returns false when the row was no longer ours.
+     */
     async markSent(id, providerId) {
-      await pool.query(
+      const { rowCount } = await pool.query(
         `UPDATE email_outbox
             SET status = 'sent', sent_at = now(), provider_id = $2,
                 locked_until = NULL, last_error = NULL
-          WHERE id = $1`,
+          WHERE id = $1 AND status = 'sending'`,
         [id, providerId || null],
+      );
+      return rowCount === 1;
+    },
+
+    async markSkipped(id) {
+      await pool.query(
+        `UPDATE email_outbox
+            SET status = 'skipped', locked_until = NULL
+          WHERE id = $1 AND status IN ('pending', 'sending')`,
+        [id],
       );
     },
 

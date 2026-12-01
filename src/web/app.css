@@ -416,6 +416,13 @@ button:disabled {
   background: var(--bad-soft);
 }
 
+.loan .actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
 .code {
   text-align: center;
 }

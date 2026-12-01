@@ -227,6 +227,29 @@ function createLoanService({
     return updated;
   }
 
+  /**
+   * Cancels a hold the caller has not picked up yet. A second cancel returns
+   * the same loan. Pickup, return and expiry are refused with 409. Anyone who
+   * is not the borrower is refused, even if they can see the loan.
+   */
+  async function cancel(user, loanId) {
+    const loan = await requireVisible(user, loanId);
+    if (loan.borrowerId !== user.id) {
+      throw forbidden('Only the borrower can cancel a claim.');
+    }
+    if (loan.status === 'cancelled') return loan;
+    if (loan.status !== 'held') {
+      throw new DomainError(409, 'invalid-state', 'Conflict', 'Only a held loan can be cancelled.');
+    }
+    const updated = await loans.cancelHeld(loanId);
+    if (!updated) {
+      const current = await loans.findById(loanId);
+      if (current && current.status === 'cancelled') return current;
+      throw new DomainError(409, 'invalid-state', 'Conflict', 'Only a held loan can be cancelled.');
+    }
+    return updated;
+  }
+
   async function returnLoan(user, loanId) {
     const loan = await requireVisible(user, loanId);
     assertStaff(user);
@@ -250,7 +273,7 @@ function createLoanService({
     return updated;
   }
 
-  return { claim, listLoans, getLoan, pickup, returnLoan, releaseExpiredHolds };
+  return { claim, listLoans, getLoan, pickup, returnLoan, cancel, releaseExpiredHolds };
 }
 
 module.exports = { createLoanService, pickupCodeFor };

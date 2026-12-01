@@ -290,6 +290,33 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /loans/{loanId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/LoanId'
+    post:
+      tags: [loans]
+      summary: Cancel a claim that has not been picked up
+      description: >
+        Only the borrower can cancel, and only while the loan is `held`. The unit goes back to
+        the pool. Cancelling again returns the same cancelled loan. A loan that is checked out,
+        returned or expired returns 409. A pickup email that has not been sent is skipped.
+      operationId: cancelLoan
+      responses:
+        '200':
+          description: The loan is cancelled, or it was already cancelled by this borrower.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /desk/notices:
     get:
       tags: [desk]
@@ -661,12 +688,13 @@ components:
           description: True when the loan is checked out past its due time.
         emailStatus:
           type: [string, 'null']
-          enum: [pending, sending, sent, failed, null]
+          enum: [pending, sending, sent, failed, skipped, null]
           description: >
             Where the pickup-code email is. `pending`: waiting for its first try or a retry.
             `sending`: a worker is calling the email provider. `sent`: the provider accepted it.
-            `failed`: the provider refused it, or every retry failed. The loan itself is never
-            undone by an email failure. Null for loans made before emails existed.
+            `failed`: the provider refused it, or every retry failed. `skipped`: the hold was
+            cancelled before the email went out. The loan itself is never undone by an email
+            failure. Null for loans made before emails existed.
 
     LoanList:
       type: object

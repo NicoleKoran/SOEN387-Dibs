@@ -397,6 +397,18 @@ function myLoanCard(loan) {
           el('div', { class: 'label', text: 'Pickup code' }),
           el('div', { class: 'when', text: 'Sent to your email' }),
         ]);
+    const cancel = el('button', { type: 'button', class: 'ghost', text: 'Cancel claim' });
+    cancel.addEventListener('click', async () => {
+      cancel.disabled = true;
+      try {
+        await api('POST', `/loans/${loan.id}/cancel`);
+        toast(`${loan.itemName || 'Item'} is back in the pool.`);
+        loadMine();
+      } catch (err) {
+        toast(message(err), true);
+        cancel.disabled = false;
+      }
+    });
     return el('article', { class: 'card loan' }, [
       el('div', {}, [
         el('h3', { text: loan.itemName || 'Item' }),
@@ -406,7 +418,7 @@ function myLoanCard(loan) {
           ? el('div', { class: 'when muted', text: EMAIL_NOTES[loan.emailStatus] })
           : null,
       ]),
-      code,
+      el('div', { class: 'actions' }, [code, cancel]),
     ]);
   }
 
