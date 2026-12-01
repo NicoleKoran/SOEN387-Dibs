@@ -51,6 +51,8 @@ const STATUS_NAMES = {
   cancelled: 'Cancelled',
 };
 
+const CONDITION_NAMES = { good: 'Good', worn: 'Worn', damaged: 'Damaged' };
+
 const $ = (id) => document.getElementById(id);
 
 // ---------- DOM helpers ----------
@@ -702,6 +704,10 @@ function renderAll() {
           loan.overdue
             ? el('span', { class: 'badge overdue', text: 'Overdue' })
             : el('span', { class: `badge ${loan.status}`, text: STATUS_NAMES[loan.status] }),
+          // Condition recorded by the desk on return (contract 1.1.0); absent otherwise.
+          loan.condition
+            ? el('span', { class: 'muted', text: ` · ${CONDITION_NAMES[loan.condition]}` })
+            : null,
         ]),
         el('td', { text: dateTime(loan.createdAt) }),
         el('td', { text: dateTime(loan.dueAt) }),
