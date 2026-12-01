@@ -72,6 +72,33 @@ function createLoanRepo(pool) {
       return rows[0].n;
     },
 
+    /** True when this person has a checked-out loan past its due time. */
+    async hasOverdue(borrowerId) {
+      const { rows } = await pool.query(
+        `SELECT 1
+           FROM loans
+          WHERE borrower_id = $1
+            AND status = 'checked_out'
+            AND due_at IS NOT NULL
+            AND due_at < now()
+          LIMIT 1`,
+        [borrowerId],
+      );
+      return rows.length > 0;
+    },
+
+    /** Holds whose pickup window has closed. The worker expires these one by one. */
+    async listDueHolds(asOf) {
+      const { rows } = await pool.query(
+        `SELECT id
+           FROM loans
+          WHERE status = 'held' AND pickup_deadline <= $1
+          ORDER BY pickup_deadline`,
+        [asOf],
+      );
+      return rows.map((row) => row.id);
+    },
+
     /**
      * Decrements stock, inserts a held loan and queues its pickup-code email, in one
      * transaction.
@@ -114,6 +141,20 @@ function createLoanRepo(pool) {
             WHERE borrower_id = $1 AND status IN ('held', 'checked_out')`,
           [borrowerId],
         );
+        const late = await client.query(
+          `SELECT 1
+             FROM loans
+            WHERE borrower_id = $1
+              AND status = 'checked_out'
+              AND due_at IS NOT NULL
+              AND due_at < now()
+            LIMIT 1`,
+          [borrowerId],
+        );
+        if (late.rowCount > 0) {
+          await client.query('ROLLBACK');
+          return { error: 'overdue' };
+        }
         if (active.rows[0].n >= maxActiveLoans) {
           await client.query('ROLLBACK');
           return { error: 'loan-limit' };
@@ -178,6 +219,40 @@ function createLoanRepo(pool) {
         [id, dueAt],
       );
       if (rowCount === 0) return null;
+      return findById(id);
+    },
+
+    /**
+     * held → expired and the unit goes back to the pool, in one transaction.
+     * The status guard is the whole race: a pickup that already moved the loan
+     * off `held` matches zero rows, and the unit stays with the borrower.
+     * Returns null when this call lost.
+     */
+    async expireHeld(id) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const updated = await client.query(
+          `UPDATE loans
+              SET status = 'expired'
+            WHERE id = $1 AND status = 'held'
+            RETURNING item_type_id`,
+          [id],
+        );
+        if (updated.rowCount === 0) {
+          await client.query('ROLLBACK');
+          return null;
+        }
+        await client.query('UPDATE item_types SET available = available + 1 WHERE id = $1', [
+          updated.rows[0].item_type_id,
+        ]);
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
       return findById(id);
     },
 

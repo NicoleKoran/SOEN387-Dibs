@@ -37,7 +37,7 @@ Node.js + Express · PostgreSQL · Docker Compose · OpenAPI 3.1 (Swagger UI, ex
 | `src/routes/`   | Interface   | Express routers. They translate HTTP to service calls and back, nothing else. |
 | `src/services/` | Domain      | Business rules: eligibility, loan limits, the loan state machine.             |
 | `src/data/`     | Data source | All SQL. Nothing outside this folder talks to PostgreSQL.                     |
-| `src/workers/`  | Background  | Email outbox worker (sends pickup codes); hold expiry comes later.            |
+| `src/workers/`  | Background  | Email outbox worker (sends pickup codes) and hold expiry.                     |
 | `migrations/`   | Data        | Ordered schema migrations.                                                    |
 | `openapi/`      | Contract    | The published OpenAPI 3.1 description.                                        |
 
