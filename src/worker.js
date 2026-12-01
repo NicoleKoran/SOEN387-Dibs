@@ -4,6 +4,7 @@
 // Run the API with EMAIL_WORKER=off when you use this. The API process still expires
 // holds itself; a second expiry loop is safe.
 const { loadConfig } = require('./config');
+const { createLogger } = require('./logger');
 const { createPool } = require('./data/db');
 const { createItemRepo } = require('./data/items');
 const { createLoanRepo } = require('./data/loans');
@@ -12,8 +13,9 @@ const { buildEmailWorker } = require('./workers/build-email-worker');
 const { createExpiryWorker } = require('./workers/expiry-worker');
 
 const config = loadConfig();
+const log = createLogger();
 const pool = createPool(config.databaseUrl);
-const emailWorker = buildEmailWorker(pool, config.email);
+const emailWorker = buildEmailWorker(pool, config.email, log.child({ component: 'email' }));
 const expiryWorker = createExpiryWorker({
   loans: createLoanService({
     loans: createLoanRepo(pool),
@@ -21,6 +23,7 @@ const expiryWorker = createExpiryWorker({
     maxActiveLoans: config.maxActiveLoans,
   }),
   pollMs: config.expiryPollMs,
+  log: log.child({ component: 'expiry' }),
 });
 emailWorker.start();
 expiryWorker.start();

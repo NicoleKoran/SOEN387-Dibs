@@ -1,5 +1,6 @@
 // Entry point: load config, wire data → services → app, start listening.
 const { loadConfig } = require('./config');
+const { createLogger } = require('./logger');
 const { createPool } = require('./data/db');
 const { createUserRepo } = require('./data/users');
 const { createAuthService } = require('./services/auth');
@@ -15,6 +16,7 @@ const { createExpiryWorker } = require('./workers/expiry-worker');
 
 async function main() {
   const config = loadConfig();
+  const log = createLogger();
   const pool = createPool(config.databaseUrl);
 
   const auth = createAuthService({
@@ -31,20 +33,33 @@ async function main() {
     maxActiveLoans: config.maxActiveLoans,
   });
   const desk = createDeskService({ loans: loanRepo, outbox: createEmailOutboxRepo(pool) });
-  const app = createApp({ auth, items, loans, desk });
+  const app = createApp({
+    auth,
+    items,
+    loans,
+    desk,
+    ping: () => pool.query('SELECT 1'),
+    log,
+  });
 
   const server = app.listen(config.port, () => {
-    console.log(`Dibs listening on port ${config.port} (${config.env})`);
+    log.info({ port: config.port, env: config.env }, 'listening');
   });
 
   // The email worker runs in the background of this process unless EMAIL_WORKER=off
   // (then run `npm run worker` separately). Claims never wait for it.
-  const emailWorker = config.email.worker ? buildEmailWorker(pool, config.email) : null;
+  const emailWorker = config.email.worker
+    ? buildEmailWorker(pool, config.email, log.child({ component: 'email' }))
+    : null;
   if (emailWorker) emailWorker.start();
 
   // Holds that nobody picks up go back to the pool. Safe to run beside the email
   // worker, and beside a second copy started with `npm run worker`.
-  const expiryWorker = createExpiryWorker({ loans, pollMs: config.expiryPollMs });
+  const expiryWorker = createExpiryWorker({
+    loans,
+    pollMs: config.expiryPollMs,
+    log: log.child({ component: 'expiry' }),
+  });
   expiryWorker.start();
 
   const shutdown = async () => {

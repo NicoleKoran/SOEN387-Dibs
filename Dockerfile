@@ -3,6 +3,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
+COPY openapi ./openapi
 COPY src ./src
 USER node
 EXPOSE 3000

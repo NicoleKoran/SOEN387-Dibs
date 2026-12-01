@@ -84,6 +84,21 @@ async function drain(w) {
   return outcomes;
 }
 
+test('a sent email log line carries the request id from the claim', async () => {
+  const outbox = fakeOutbox();
+  outbox.job.requestId = 'trace-1234-abcd';
+  const lines = [];
+  const mailer = scriptedMailer([{ id: 'msg_1' }]);
+  const log = {
+    info(fields, message) {
+      lines.push({ fields, message });
+    },
+  };
+  assert.deepStrictEqual(await drain(worker(outbox, mailer, { log })), ['sent']);
+  assert.strictEqual(lines[0].fields.requestId, 'trace-1234-abcd');
+  assert.strictEqual(lines[0].fields.loanId, LOAN_ID);
+});
+
 test('a job is sent once, with the loan id as Idempotency-Key', async () => {
   const outbox = fakeOutbox();
   const mailer = scriptedMailer([{ id: 'msg_1' }]);

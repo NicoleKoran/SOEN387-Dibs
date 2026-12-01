@@ -115,7 +115,7 @@ function createLoanService({
    * Claims one unit. Returns { loan, replayed }; replayed is true when the
    * idempotency key was seen before and no new loan was created.
    */
-  async function claim(user, input, idempotencyKey) {
+  async function claim(user, input, idempotencyKey, requestId) {
     const requestHash = hashClaim(input);
     if (idempotencyKey) {
       const earlier = await replay(user, idempotencyKey, requestHash);
@@ -151,6 +151,7 @@ function createLoanService({
       maxActiveLoans,
       idempotencyKey,
       requestHash,
+      requestId,
     });
     if (result && result.existing)
       return replay(user, idempotencyKey, requestHash, result.existing);

@@ -43,7 +43,6 @@ function notFoundHandler(req, res) {
   sendProblem(res, 404, { detail: `No route for ${req.method} ${req.path}`, requestId: req.id });
 }
 
-// eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, _next) {
   const status =
     Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 500;
@@ -51,7 +50,8 @@ function errorHandler(err, req, res, _next) {
   if (status === 500) {
     // Full error (with stack) goes to our logs only, tagged with the request id so it can
     // be found from what the caller sees. The caller gets a generic message.
-    console.error(`[${req.id}]`, err);
+    if (req.log) req.log.error({ err }, 'request failed');
+    else console.error(`[${req.id}]`, err);
     return sendProblem(res, 500, {
       detail: 'Something went wrong on our side.',
       requestId: req.id,
