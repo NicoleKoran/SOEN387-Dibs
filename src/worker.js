@@ -14,7 +14,7 @@ const { createExpiryWorker } = require('./workers/expiry-worker');
 
 const config = loadConfig();
 const log = createLogger();
-const pool = createPool(config.databaseUrl);
+const pool = createPool(config.databaseUrl, { log });
 const emailWorker = buildEmailWorker(pool, config.email, log.child({ component: 'email' }));
 const expiryWorker = createExpiryWorker({
   loans: createLoanService({

@@ -46,8 +46,9 @@ Node.js + Express · PostgreSQL · Docker Compose · OpenAPI 3.1 (Swagger UI, ex
 Requirements: Node 22 (see `.nvmrc`) and Docker.
 
 ```bash
-cp .env.example .env          # then change POSTGRES_PASSWORD
-docker compose up --build     # starts PostgreSQL and the service
+cp .env.example .env          # then change POSTGRES_PASSWORD, SEED_PASSWORD and JWT_SECRET
+docker compose up --build -d  # starts PostgreSQL and the service; the service applies migrations first
+docker compose exec app node scripts/seed.js   # demo building, people and items (password = SEED_PASSWORD)
 curl localhost:3000/healthz   # {"status":"ok"}          process is up
 curl localhost:3000/readyz    # {"status":"ok"}          database answered
 ```
@@ -57,7 +58,7 @@ To run the service on your machine against the Compose database:
 ```bash
 npm install
 docker compose up -d db
-export $(grep -v '^#' .env | xargs)
+set -a; source .env; set +a     # load .env into this shell (bash or zsh)
 npm run migrate                # creates the tables
 npm run seed                   # demo building, people and items (password = SEED_PASSWORD)
 npm run dev

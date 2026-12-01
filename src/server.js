@@ -17,7 +17,7 @@ const { createExpiryWorker } = require('./workers/expiry-worker');
 async function main() {
   const config = loadConfig();
   const log = createLogger();
-  const pool = createPool(config.databaseUrl);
+  const pool = createPool(config.databaseUrl, { log });
 
   const auth = createAuthService({
     users: createUserRepo(pool),

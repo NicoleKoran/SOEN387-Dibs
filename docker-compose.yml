@@ -22,6 +22,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-dibs}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-dibs}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       TOKEN_TTL_SECONDS: ${TOKEN_TTL_SECONDS:-3600}
+      # Only used by `docker compose exec app node scripts/seed.js`.
+      SEED_PASSWORD: ${SEED_PASSWORD:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-Dibs <onboarding@resend.dev>}
       EMAIL_REDIRECT_TO: ${EMAIL_REDIRECT_TO:-}
