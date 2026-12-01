@@ -3,7 +3,7 @@ const SELECT_LOANS = `
   SELECT l.id, l.item_type_id, t.name AS item_name, l.borrower_id, u.name AS borrower_name,
          l.building_id,
          l.status, l.pickup_code, l.created_at, l.pickup_deadline, l.picked_up_at,
-         l.due_at, l.returned_at, t.loan_hours, l.desk_notice,
+         l.due_at, l.returned_at, l.return_condition, t.loan_hours, l.desk_notice,
          (l.status = 'checked_out' AND l.due_at IS NOT NULL AND l.due_at < now()) AS overdue,
          e.status AS email_status
     FROM loans l
@@ -26,6 +26,7 @@ function toLoan(row) {
     pickedUpAt: row.picked_up_at,
     dueAt: row.due_at,
     returnedAt: row.returned_at,
+    condition: row.return_condition || null,
     loanHours: row.loan_hours,
     deskNotice: row.desk_notice === true,
     overdue: row.overdue === true,
@@ -320,16 +321,16 @@ function createLoanRepo(pool) {
     },
 
     /** checked_out → returned and the unit goes back to the pool, in one transaction. */
-    async markReturned(id) {
+    async markReturned(id, condition) {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
         const updated = await client.query(
           `UPDATE loans
-              SET status = 'returned', returned_at = now()
+              SET status = 'returned', returned_at = now(), return_condition = $2
             WHERE id = $1 AND status = 'checked_out'
             RETURNING item_type_id`,
-          [id],
+          [id, condition || null],
         );
         if (updated.rowCount === 0) {
           await client.query('ROLLBACK');

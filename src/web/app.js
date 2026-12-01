@@ -462,6 +462,13 @@ async function loadDesk() {
 function renderDesk() {
   const { held, out } = state.deskLoans;
   const notices = state.notices;
+  // The desk redraws on a timer. A condition the staff already picked has to
+  // survive that redraw, or the return goes out with no condition.
+  const kept = new Map();
+  for (const select of document.querySelectorAll('#desk-out select')) {
+    const id = select.closest('article')?.dataset.loanId;
+    if (id && select.value) kept.set(id, select.value);
+  }
   $('notice-count').textContent = String(notices.length);
   $('desk-notices').replaceChildren(
     ...(notices.length ? notices.map(noticeCard) : [empty('Every pickup email has gone out.')]),
@@ -476,7 +483,9 @@ function renderDesk() {
     (a, b) => Number(b.overdue) - Number(a.overdue) || new Date(a.dueAt) - new Date(b.dueAt),
   );
   $('desk-out').replaceChildren(
-    ...(sorted.length ? sorted.map(outCard) : [empty('Nothing is checked out.')]),
+    ...(sorted.length
+      ? sorted.map((loan) => outCard(loan, kept.get(loan.id)))
+      : [empty('Nothing is checked out.')]),
   );
 }
 
@@ -556,12 +565,21 @@ function heldCard(loan) {
   ]);
 }
 
-function outCard(loan) {
+function outCard(loan, selected) {
+  const condition = el('select', { 'aria-label': `Condition of ${loan.itemName || 'item'}` }, [
+    el('option', { value: '', text: 'Condition' }),
+    el('option', { value: 'good', text: 'Good' }),
+    el('option', { value: 'worn', text: 'Worn' }),
+    el('option', { value: 'damaged', text: 'Damaged' }),
+  ]);
+  if (selected) condition.value = selected;
   const button = el('button', { type: 'button', class: 'ghost', text: 'Mark returned' });
   button.addEventListener('click', async () => {
     button.disabled = true;
     try {
-      await api('POST', `/loans/${loan.id}/return`);
+      // No selection sends no body, which is what a 1.0 client does.
+      const body = condition.value ? { condition: condition.value } : undefined;
+      await api('POST', `/loans/${loan.id}/return`, body ? { body } : {});
       toast(`${loan.itemName} is back and available again.`);
       loadDesk();
     } catch (err) {
@@ -570,17 +588,21 @@ function outCard(loan) {
     }
   });
 
-  return el('article', { class: `card loan${loan.overdue ? ' overdue' : ''}` }, [
-    el('div', {}, [
-      el('h3', { text: loan.itemName || 'Item' }),
-      el('div', { text: borrower(loan) }),
-      el('div', { class: 'when' }, [
-        loan.overdue ? el('span', { class: 'badge overdue', text: 'Overdue' }) : null,
-        document.createTextNode(` Due ${dateTime(loan.dueAt)}`),
+  return el(
+    'article',
+    { class: `card loan${loan.overdue ? ' overdue' : ''}`, 'data-loan-id': loan.id },
+    [
+      el('div', {}, [
+        el('h3', { text: loan.itemName || 'Item' }),
+        el('div', { text: borrower(loan) }),
+        el('div', { class: 'when' }, [
+          loan.overdue ? el('span', { class: 'badge overdue', text: 'Overdue' }) : null,
+          document.createTextNode(` Due ${dateTime(loan.dueAt)}`),
+        ]),
       ]),
-    ]),
-    button,
-  ]);
+      el('div', { class: 'handover' }, [condition, button]),
+    ],
+  );
 }
 
 $('desk-refresh').addEventListener('click', loadDesk);
