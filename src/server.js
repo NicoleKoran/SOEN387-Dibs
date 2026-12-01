@@ -7,6 +7,8 @@ const { createItemRepo } = require('./data/items');
 const { createLoanRepo } = require('./data/loans');
 const { createItemService } = require('./services/items');
 const { createLoanService } = require('./services/loans');
+const { createEmailOutboxRepo } = require('./data/email-outbox');
+const { createDeskService } = require('./services/desk');
 const { createApp } = require('./app');
 const { buildEmailWorker } = require('./workers/build-email-worker');
 const { createExpiryWorker } = require('./workers/expiry-worker');
@@ -22,12 +24,14 @@ async function main() {
   });
   const itemRepo = createItemRepo(pool);
   const items = createItemService({ items: itemRepo });
+  const loanRepo = createLoanRepo(pool);
   const loans = createLoanService({
-    loans: createLoanRepo(pool),
+    loans: loanRepo,
     items: itemRepo,
     maxActiveLoans: config.maxActiveLoans,
   });
-  const app = createApp({ auth, items, loans });
+  const desk = createDeskService({ loans: loanRepo, outbox: createEmailOutboxRepo(pool) });
+  const app = createApp({ auth, items, loans, desk });
 
   const server = app.listen(config.port, () => {
     console.log(`Dibs listening on port ${config.port} (${config.env})`);

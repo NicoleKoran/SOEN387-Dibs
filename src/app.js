@@ -6,6 +6,7 @@ const { authRouter } = require('./routes/auth');
 const { requireAuth } = require('./routes/authenticate');
 const { itemsRouter } = require('./routes/items');
 const { loansRouter } = require('./routes/loans');
+const { deskRouter } = require('./routes/desk');
 const { errorHandler, notFoundHandler } = require('./routes/errors');
 const { requestId } = require('./routes/request-id');
 const { demoRouter } = require('./routes/demo');
@@ -17,6 +18,7 @@ const { loadSpec, contractDocsRouter, contractValidator } = require('./contract'
  * @param {ReturnType<import('./services/auth').createAuthService>} services.auth
  * @param {ReturnType<import('./services/items').createItemService>} services.items
  * @param {ReturnType<import('./services/loans').createLoanService>} [services.loans]
+ * @param {ReturnType<import('./services/desk').createDeskService>} [services.desk]
  */
 function createApp(services) {
   const app = express();
@@ -42,6 +44,7 @@ function createApp(services) {
   app.use(requireAuth(services));
   app.use(itemsRouter(services));
   if (services.loans) app.use(loansRouter(services));
+  if (services.desk) app.use(deskRouter(services));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
