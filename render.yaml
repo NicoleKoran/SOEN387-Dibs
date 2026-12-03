@@ -9,9 +9,7 @@ services:
     healthCheckPath: /readyz
     # Migrate, add the demo accounts if they are missing (seed does nothing the second
     # time), then start the API with the email and hold-expiry workers.
-    dockerCommand: >-
-      sh -c "node node_modules/node-pg-migrate/bin/node-pg-migrate.js up --migrations-dir migrations
-      && node scripts/seed.js && exec node src/server.js"
+    dockerCommand: sh scripts/render-start.sh
     envVars:
       - key: NODE_ENV
         value: production
