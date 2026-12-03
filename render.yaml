@@ -1,0 +1,41 @@
+# Render Blueprint: one free web service (the Dockerfile) and one free Postgres.
+# Deploy: render.com -> New -> Blueprint -> pick this repo. Render asks for the two
+# values marked sync: false (the Resend key and the inbox that receives demo emails).
+services:
+  - type: web
+    name: dibs
+    runtime: docker
+    plan: free
+    healthCheckPath: /readyz
+    # Migrate, add the demo accounts if they are missing (seed does nothing the second
+    # time), then start the API with the email and hold-expiry workers.
+    dockerCommand: >-
+      sh -c "node node_modules/node-pg-migrate/bin/node-pg-migrate.js up --migrations-dir migrations
+      && node scripts/seed.js && exec node src/server.js"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dibs-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SEED_PASSWORD
+        value: demo-pass-123
+      - key: EMAIL_FROM
+        value: Dibs <onboarding@resend.dev>
+      - key: EMAIL_API_URL
+        value: https://api.resend.com
+      - key: EMAIL_WORKER
+        value: 'on'
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_REDIRECT_TO
+        sync: false
+
+databases:
+  - name: dibs-db
+    plan: free
+    databaseName: dibs
+    user: dibs

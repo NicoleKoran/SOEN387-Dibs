@@ -79,6 +79,15 @@ and returns through the same public API, and logs every request and response on 
 Demo accounts after seeding: `ana@dibs.test`, `ben@dibs.test`, `cleo@dibs.test` (residents),
 `sam@dibs.test` (staff), `maria@dibs.test` (manager).
 
+## Hosted demo (Render)
+
+`render.yaml` deploys Dibs to [Render](https://render.com) for free: one web service built from the
+`Dockerfile` and one Postgres database. In Render, choose **New > Blueprint**, pick this repository,
+fill in `RESEND_API_KEY` and `EMAIL_REDIRECT_TO`, and apply. On every start the service applies
+migrations, adds the demo accounts if they are missing (password `demo-pass-123`), then starts the
+API with both background workers. The free web service sleeps after 15 minutes without traffic,
+so open it about a minute before a demo.
+
 ## Pickup-code email
 
 A claim saves the loan and an `email_outbox` row in one transaction and answers right away. A
