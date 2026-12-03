@@ -28,18 +28,21 @@ owner's inbox, so a tester reads the code in the app instead.
 - **Founders:** Nicole Koran, Justin Tran
 - **Course:** SOEN 387 — Web-Based Enterprise Application Design, Concordia University
 
-## Planned stack
+## Tech stack
 
-Node.js + Express · PostgreSQL · Docker Compose · OpenAPI 3.1 (Swagger UI, express-openapi-validator) · Resend (email)
+Node.js 22 + Express · PostgreSQL 16 · Docker Compose · OpenAPI 3.1 (Swagger UI, express-openapi-validator) · JWT auth · pino JSON logs · Resend (email)
 
-## Feature list (MVP)
+## Feature list
 
-- Managers register item types with a count, the roles allowed to borrow, and a loan length.
-- Residents and staff claim one copy of an item; the free count can never go below zero, even under simultaneous claims.
-- A claim not picked up within 30 minutes expires and the copy returns to the pool.
-- Confirmation email on claim, sent by a background worker with safe retries; if email ultimately fails the loan is flagged for the front desk.
-- Signed tokens carry user, role, and building; people see only their own loans, staff and managers act only in their own building.
-- Two migrations, health checks, JSON logs with a request ID, one-command run.
+- **Items:** managers register item types with a count, the roles allowed to borrow, and a loan length (`GET /items`, `POST /items`).
+- **Claims:** residents and staff claim one copy of an item (`POST /loans`, with an `Idempotency-Key`). The free count can never go below zero, even under simultaneous claims (row lock + guarded `UPDATE`; `npm run race` proves it).
+- **Pickup and return:** the front desk hands the item over with the borrower's pickup code and records the return, with an optional condition (`POST /loans/{id}/pickup`, `POST /loans/{id}/return`).
+- **Cancel:** a borrower can cancel a hold before pickup (`POST /loans/{id}/cancel`).
+- **Hold expiry and overdue rule:** a claim not picked up within 30 minutes expires and the copy returns to the pool; a person with an overdue loan cannot claim again.
+- **Pickup-code email:** sent by a background outbox worker with a timeout, retries with backoff and an idempotency key. If it finally fails, the loan is kept and the front desk is flagged (`GET /desk/notices`, `POST /desk/notices/{id}/resend`).
+- **Auth:** signed tokens (`POST /auth/token`) carry user, role and building; people see only their own loans, staff and managers act only in their own building. Checks live in the service layer.
+- **Operations:** seven ordered migrations, `/healthz` and `/readyz`, JSON logs with a request id, config from environment variables, one-command run with Docker Compose.
+- **Front ends for testing:** a web app for residents, desk and managers at `/app/`, and a request-log test page at `/demo/`.
 
 ## Documents
 
