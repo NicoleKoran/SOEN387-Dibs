@@ -4,6 +4,24 @@ Shared-equipment lending for residential buildings. SOEN 387 course project, Fal
 
 Dibs lets apartment and condo buildings lend their shared equipment (sports gear, board games, tools) to residents and staff without a paper sign-out sheet. A resident claims an item from their phone, gets a confirmation email, picks it up at the front desk, and returns it by a due time. Dibs is a back-end service called by a resident web app, a front-desk staff app, and a building's existing tenant portal.
 
+## Try it online
+
+Live demo: **<https://dibs-ohoe.onrender.com>** (free hosting: the first visit after 15 idle minutes
+takes about a minute to wake up).
+
+Test accounts, all with the password **`demo-pass-123`**:
+
+| Role       | Email             | What to try                                                  |
+| ---------- | ----------------- | ------------------------------------------------------------ |
+| Resident   | `ana@dibs.test`   | Browse items, claim one, see the pickup code, cancel a claim |
+| Resident   | `ben@dibs.test`   | Same as Ana (a second borrower)                              |
+| Resident   | `cleo@dibs.test`  | Same as Ana (a third borrower)                               |
+| Front desk | `sam@dibs.test`   | Hand items over with the resident's code, record returns     |
+| Manager    | `maria@dibs.test` | Add item types, see every loan in the building               |
+
+These are demo accounts for one demo building. Pickup-code emails are redirected to the project
+owner's inbox, so a tester reads the code in the app instead.
+
 ## Company
 
 - **Company:** Dibs
